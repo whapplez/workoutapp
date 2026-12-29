@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #F5F0E5;
+  --bg-surface: #FAF7F0;
+  --bg-well: #EAE3D5;
+  --ink-primary: #171614;
+  --ink-secondary: #5E5B55;
+  --ink-tertiary: #A39D92;
+  --hairline: #E2DCD0;
+  --danger: #C83E2B;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-display {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Georgia', serif;
+  letter-spacing: -0.015em;
+}
+
+.font-display {
+  font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-num {
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-top {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.fuchun-mask {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 58%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 58%, rgba(0, 0, 0, 0) 100%);
+}
+
+.castiglione-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.88) 14%,
+    rgba(0, 0, 0, 0.88) 86%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.88) 14%,
+    rgba(0, 0, 0, 0.88) 86%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.trash-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 240, 229, 0) 0%,
+    rgba(250, 247, 240, 0.94) 45%,
+    #FFFFFF 100%
+  );
+}
+
+.trash-lid {
+  transform-origin: 6px 6.5px;
+  transition: transform 140ms ease;
+}
+
+.trash-armed .trash-lid {
+  transform: rotate(-14deg) translateY(-1px);
+}
+
+.drag-ghost {
+  pointer-events: none;
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -50%) scale(1.12) rotate(-2deg);
+  box-shadow: 0 14px 28px rgba(23, 22, 20, 0.22);
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ── Subtle iOS-native screen & sheet transitions (GPU transform/opacity) ── */
+@keyframes tabEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pushEnter {
+  from { opacity: 0; transform: translateX(26px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes monthNext {
+  from { opacity: 0; transform: translateX(14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes monthPrev {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes sheetUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.anim-tab-enter {
+  animation: tabEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-push-enter {
+  animation: pushEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-month-next {
+  animation: monthNext 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-month-prev {
+  animation: monthPrev 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-backdrop {
+  animation: backdropIn 160ms ease-out both;
+}
+
+.anim-sheet-up {
+  animation: sheetUp 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-tab-enter,
+  .anim-push-enter,
+  .anim-month-next,
+  .anim-month-prev,
+  .anim-backdrop,
+  .anim-sheet-up {
+    animation: none !important;
+  }
+}
