@@ -43,6 +43,12 @@ export function RecordsView({
   onOpenEntry,
 }: RecordsViewProps) {
   const [owner, setOwner] = useState<Owner>('me');
+  const [ownerAnim, setOwnerAnim] = useState<'next' | 'prev' | null>(null);
+  const selectOwner = (next: Owner) => {
+    if (next === owner) return;
+    setOwnerAnim(next === 'her' ? 'next' : 'prev');
+    setOwner(next);
+  };
 
   const exerciseById = useMemo(
     () => new Map(exercises.filter((e) => !e.deleted_at).map((e) => [e.id, e])),
@@ -133,21 +139,27 @@ export function RecordsView({
         src="/art/castiglione-birds.jpg"
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.22] mix-blend-multiply castiglione-mask pointer-events-none select-none"
+        className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.22] mix-blend-multiply castiglione-ink castiglione-mask pointer-events-none select-none"
       />
 
-      <header className="relative z-10 px-4 pt-3 pb-3 flex items-center justify-between">
-        <h1 className="font-serif-display text-[24px] font-semibold text-[#171614]">Records</h1>
-        <div className="inline-flex items-center p-[3px] rounded-lg bg-[#EAE3D5]/85">
+      <header className="relative z-10 shrink-0 px-4 pt-3 pb-3 flex items-center justify-between">
+        <h1 className="font-serif-display text-[24px] font-semibold text-[#171615]">Records</h1>
+        <div className="relative grid grid-cols-2 p-[3px] rounded-lg bg-[#EAE4D9]/85">
+          <span
+            aria-hidden="true"
+            className="absolute top-[3px] bottom-[3px] left-[3px] rounded-[6px] bg-[#FBF9F4] border border-[#D8D1C4] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+            style={{
+              width: 'calc((100% - 6px) / 2)',
+              transform: `translateX(${(owner === 'her' ? 1 : 0) * 100}%)`,
+            }}
+          />
           {(['me', 'her'] as Owner[]).map((m) => (
             <button
               key={m}
               type="button"
-              onClick={() => setOwner(m)}
-              className={`px-3 py-1 rounded-[6px] text-[12px] font-semibold cursor-pointer ${
-                owner === m
-                  ? 'bg-[#FAF7F0] text-[#171614] border border-[#D8D1C4]'
-                  : 'text-[#5E5B55] border border-transparent'
+              onClick={() => selectOwner(m)}
+              className={`relative z-10 px-3 py-1 rounded-[6px] text-[12px] font-semibold cursor-pointer transition-colors duration-150 ${
+                owner === m ? 'text-[#171615]' : 'text-[#6E685F]'
               }`}
             >
               {m === 'me' ? 'Me' : 'Her'}
@@ -156,24 +168,30 @@ export function RecordsView({
         </div>
       </header>
 
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-6 space-y-6">
+      <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+        <div
+          key={owner}
+          className={`space-y-6 ${
+            ownerAnim === 'next' ? 'anim-owner-next' : ownerAnim === 'prev' ? 'anim-owner-prev' : ''
+          }`}
+        >
         {/* Personal Bests */}
         <section className="space-y-2">
-          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E5B55] px-0.5">
+          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E685F] px-0.5">
             Personal Bests
           </h2>
           {personalRecords.length > 0 ? (
-            <div className="bg-[#FAF7F0]/86 backdrop-blur-[1px] border border-[#E2DCD0] rounded-[14px] divide-y divide-[#E2DCD0]">
+            <div className="bg-[#FBF9F4]/86 backdrop-blur-[1px] border border-[#E3DDD2] rounded-[14px] divide-y divide-[#E3DDD2]">
               {personalRecords.map((pr) => (
                 <div key={pr.exerciseName} className="px-4 py-3 flex items-center justify-between gap-3">
-                  <span className="text-[14px] font-medium text-[#171614] truncate">
+                  <span className="text-[14px] font-medium text-[#171615] truncate">
                     {pr.exerciseName}
                   </span>
                   <div className="flex items-baseline gap-2.5 shrink-0">
-                    <span className="font-mono-num text-[13.5px] font-semibold text-[#171614]">
+                    <span className="font-mono-num text-[13.5px] font-semibold text-[#171615]">
                       {pr.valueLabel}
                     </span>
-                    <span className="font-mono-num text-[11px] text-[#7D776E] w-11 text-right">
+                    <span className="font-mono-num text-[11px] text-[#8C857B] w-11 text-right">
                       {formatDateShort(pr.dateIso)}
                     </span>
                   </div>
@@ -181,7 +199,7 @@ export function RecordsView({
               ))}
             </div>
           ) : (
-            <div className="bg-[#FAF7F0]/80 border border-[#E2DCD0] rounded-[14px] px-4 py-5 text-[13px] text-[#5E5B55]">
+            <div className="bg-[#FBF9F4]/80 border border-[#E3DDD2] rounded-[14px] px-4 py-5 text-[13px] text-[#6E685F]">
               No completed sets yet.
             </div>
           )}
@@ -189,7 +207,7 @@ export function RecordsView({
 
         {/* Completed Sessions */}
         <section className="space-y-2">
-          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E5B55] px-0.5">
+          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E685F] px-0.5">
             History
           </h2>
           {completedEntries.length > 0 ? (
@@ -201,25 +219,25 @@ export function RecordsView({
                     key={entry.id}
                     type="button"
                     onClick={() => onOpenEntry(entry)}
-                    className="w-full bg-[#FAF7F0]/88 backdrop-blur-[1px] border border-[#E2DCD0] rounded-[14px] p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    className="w-full bg-[#FBF9F4]/88 backdrop-blur-[1px] border border-[#E3DDD2] rounded-[14px] p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className="w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: entry.color_hex, color: '#FAF7F0' }}
+                        style={{ backgroundColor: entry.color_hex, color: '#FBF9F4' }}
                       >
                         <WorkoutIcon icon={entry.icon} size={17} />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-display text-[15.5px] font-semibold text-[#171614] truncate">
+                        <div className="font-display text-[15.5px] font-semibold text-[#171615] truncate">
                           {entry.title}
                         </div>
-                        <div className="text-[12px] text-[#5E5B55]">
+                        <div className="text-[12px] text-[#6E685F]">
                           {formatDateShort(entry.date_iso)}
                         </div>
                       </div>
                     </div>
-                    <span className="font-mono-num text-[12px] text-[#5E5B55] shrink-0">
+                    <span className="font-mono-num text-[12px] text-[#6E685F] shrink-0">
                       {count} sets
                     </span>
                   </button>
@@ -227,11 +245,12 @@ export function RecordsView({
               })}
             </div>
           ) : (
-            <div className="bg-[#FAF7F0]/80 border border-[#E2DCD0] rounded-[14px] px-4 py-5 text-[13px] text-[#5E5B55]">
+            <div className="bg-[#FBF9F4]/80 border border-[#E3DDD2] rounded-[14px] px-4 py-5 text-[13px] text-[#6E685F]">
               No completed workouts yet.
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

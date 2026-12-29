@@ -206,31 +206,31 @@ export function LiveLoggerView({
   }, [exercises, search, pickerMode]);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 bg-[#F5F0E5]">
+    <div className="flex flex-col flex-1 min-h-0 bg-[#F5F1E9]">
       {/* Sticky Minimal Top Bar with whisper of Fuchun Mountains + Cinnabar Finish chop-pill */}
-      <header className="safe-top sticky top-0 z-20 px-4 py-3 bg-[#F5F0E5] border-b border-[#E2DCD0] flex items-center justify-between gap-2 relative overflow-hidden">
+      <header className="safe-top shrink-0 z-20 px-4 py-3 bg-[#F5F1E9] border-b border-[#E3DDD2] flex items-center justify-between gap-2 relative overflow-hidden">
         <img
           src="/art/fuchun-header.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.28] mix-blend-multiply fuchun-mask pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.28] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none"
         />
         <div className="relative z-10 flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="w-8 h-8 -ml-1 flex items-center justify-center text-[#171614] cursor-pointer shrink-0"
+            className="w-8 h-8 -ml-1 flex items-center justify-center text-[#171615] cursor-pointer shrink-0"
             aria-label="Back"
           >
             <ChevronLeft size={20} />
           </button>
           <div
             className="w-6 h-6 rounded-[6px] flex items-center justify-center shrink-0"
-            style={{ backgroundColor: entry.color_hex, color: '#FAF7F0' }}
+            style={{ backgroundColor: entry.color_hex, color: '#FBF9F4' }}
           >
             <WorkoutIcon icon={entry.icon} size={13} />
           </div>
-          <h1 className="font-serif-display text-[19px] font-semibold text-[#171614] truncate">
+          <h1 className="font-serif-display text-[19px] font-semibold text-[#171615] truncate">
             {entry.title}
           </h1>
         </div>
@@ -238,14 +238,14 @@ export function LiveLoggerView({
         <button
           type="button"
           onClick={() => onFinish(entry)}
-          className="relative z-10 h-8 px-4 rounded-full bg-[#C83E2B] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer shrink-0"
+          className="relative z-10 h-8 px-4 rounded-full bg-[#C83E2B] text-[#FBF9F4] text-[13px] font-semibold cursor-pointer shrink-0"
         >
           Finish
         </button>
       </header>
 
       {/* Borderless Hairline Exercise Sections directly on cream paper */}
-      <div className="flex-1 overflow-y-auto px-4 pb-24 safe-bottom">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-24 safe-bottom">
         {activeEntryExercises.map((ee, eeIdx) => {
           const exDef = ee.exercise_id ? exerciseById.get(ee.exercise_id) : undefined;
           const isDuration = exDef?.set_mode === 'duration';
@@ -270,7 +270,7 @@ export function LiveLoggerView({
                   }}
                   className="flex items-center gap-1.5 text-left min-w-0 cursor-pointer"
                 >
-                  <span className="font-display text-[16px] font-semibold leading-5 text-[#171614] truncate">
+                  <span className="font-display text-[16px] font-semibold leading-5 text-[#171615] truncate">
                     {ee.exercise_name}
                   </span>
                   {exDef && (
@@ -454,32 +454,32 @@ export function LiveLoggerView({
       {/* Coaching / Rehab Cue + Ink-Wash Diagram Sheet */}
       {infoExercise && (
         <div
-          className="anim-backdrop fixed inset-0 z-50 bg-[#171614]/35 flex items-end justify-center"
+          className="anim-backdrop fixed inset-0 z-50 bg-[#171615]/35 flex items-end justify-center"
           onClick={() => setInfoExercise(null)}
         >
           <div
-            className="anim-sheet-up w-full max-w-[460px] bg-[#FAF7F0] rounded-t-2xl border-t border-[#E2DCD0] p-5 safe-bottom space-y-3"
+            className="anim-sheet-up w-full max-w-[460px] bg-[#FBF9F4] rounded-t-2xl border-t border-[#E3DDD2] p-5 safe-bottom space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#5E5B55]">
+                <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#6E685F]">
                   {infoExercise.muscle_group}
                 </div>
-                <h2 className="font-serif-display text-[20px] font-semibold text-[#171614] mt-0.5">
+                <h2 className="font-serif-display text-[20px] font-semibold text-[#171615] mt-0.5">
                   {infoExercise.name}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setInfoExercise(null)}
-                className="w-8 h-8 rounded-full bg-[#EAE3D5] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#EAE4D9] flex items-center justify-center cursor-pointer"
               >
                 <CloseIcon size={15} />
               </button>
             </div>
             {!diagramMissing && (
-              <div className="rounded-xl border border-[#E2DCD0] bg-[#FAF7F0] overflow-hidden">
+              <div className="rounded-xl border border-[#E3DDD2] bg-[#FBF9F4] overflow-hidden">
                 <img
                   src={exerciseDiagramPath(infoExercise.name)}
                   alt={`${infoExercise.name} form diagram`}

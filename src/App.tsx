@@ -564,7 +564,7 @@ export default function App() {
   ) : undefined;
 
   return (
-    <div className="min-h-dvh bg-[#F5F0E5] flex flex-col max-w-[480px] mx-auto w-full relative">
+    <div className="h-dvh overflow-hidden bg-[#F5F1E9] flex flex-col max-w-[480px] mx-auto w-full relative">
       {!isAuthed && !activeEntry && <DemoBanner />}
 
       {activeEntry ? (
@@ -703,8 +703,8 @@ export default function App() {
             key={tab}
             className={
               tab === 'calendar' || !isAuthed
-                ? 'anim-tab-enter flex flex-col flex-1 min-h-0'
-                : 'anim-tab-enter safe-top flex flex-col flex-1 min-h-0'
+                ? 'anim-tab-enter flex flex-col flex-1 min-h-0 overflow-hidden'
+                : 'anim-tab-enter safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
             }
           >
             {tab === 'calendar' ? (
@@ -797,12 +797,12 @@ export default function App() {
           </div>
 
           {/* Minimal 3-Tab Bottom Bar */}
-          <nav className="safe-bottom border-t border-[#E2DCD0] bg-[#F5F0E5] px-6 pt-2.5 pb-2 flex justify-around shrink-0 relative z-20">
+          <nav className="safe-bottom border-t border-[#E3DDD2] bg-[#F5F1E9] px-6 pt-2.5 pb-2 flex justify-around shrink-0 relative z-20">
             <button
               type="button"
               onClick={() => setTab('calendar')}
               className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-                tab === 'calendar' ? 'text-[#171614]' : 'text-[#8C857B]'
+                tab === 'calendar' ? 'text-[#171615]' : 'text-[#8C857B]'
               }`}
             >
               <CalendarTabIcon size={20} />
@@ -812,7 +812,7 @@ export default function App() {
               type="button"
               onClick={() => setTab('routines')}
               className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-                tab === 'routines' ? 'text-[#171614]' : 'text-[#8C857B]'
+                tab === 'routines' ? 'text-[#171615]' : 'text-[#8C857B]'
               }`}
             >
               <RoutinesTabIcon size={20} />
@@ -822,7 +822,7 @@ export default function App() {
               type="button"
               onClick={() => setTab('records')}
               className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-                tab === 'records' ? 'text-[#171614]' : 'text-[#8C857B]'
+                tab === 'records' ? 'text-[#171615]' : 'text-[#8C857B]'
               }`}
             >
               <RecordsTabIcon size={20} />

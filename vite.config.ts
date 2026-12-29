@@ -24,8 +24,8 @@ export default defineConfig({
         description: 'Shanshui ink-wash workout calendar, logger, and records.',
         start_url: '/',
         display: 'standalone',
-        background_color: '#F5F0E5',
-        theme_color: '#F5F0E5',
+        background_color: '#F5F1E9',
+        theme_color: '#F5F1E9',
         orientation: 'portrait',
         icons: [
           {

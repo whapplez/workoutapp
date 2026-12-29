@@ -59,6 +59,12 @@ export function RoutinesView({
   onAddTemplateExercise,
 }: RoutinesViewProps) {
   const [owner, setOwner] = useState<Owner>('me');
+  const [ownerAnim, setOwnerAnim] = useState<'next' | 'prev' | null>(null);
+  const selectOwner = (next: Owner) => {
+    if (next === owner) return;
+    setOwnerAnim(next === 'her' ? 'next' : 'prev');
+    setOwner(next);
+  };
   const [editingTplId, setEditingTplId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pickingWeekday, setPickingWeekday] = useState<number | null>(null);
@@ -159,19 +165,25 @@ export function RoutinesView({
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <header className="px-4 pt-3 pb-3 flex items-center justify-between gap-2">
-        <h1 className="font-serif-display text-[24px] font-semibold text-[#171614]">Routines</h1>
+      <header className="shrink-0 px-4 pt-3 pb-3 flex items-center justify-between gap-2">
+        <h1 className="font-serif-display text-[24px] font-semibold text-[#171615]">Routines</h1>
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center p-[3px] rounded-lg bg-[#EAE4D9]">
+          <div className="relative grid grid-cols-2 p-[3px] rounded-lg bg-[#EAE4D9]">
+            <span
+              aria-hidden="true"
+              className="absolute top-[3px] bottom-[3px] left-[3px] rounded-[6px] bg-[#FBF9F4] border border-[#DDD6CA] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+              style={{
+                width: 'calc((100% - 6px) / 2)',
+                transform: `translateX(${(owner === 'her' ? 1 : 0) * 100}%)`,
+              }}
+            />
             {(['me', 'her'] as Owner[]).map((m) => (
               <button
                 key={m}
                 type="button"
-                onClick={() => setOwner(m)}
-                className={`px-3 py-1 rounded-[6px] text-[12px] font-semibold cursor-pointer ${
-                  owner === m
-                    ? 'bg-[#FBF9F4] text-[#171615] border border-[#DDD6CA]'
-                    : 'text-[#6E685F] border border-transparent'
+                onClick={() => selectOwner(m)}
+                className={`relative z-10 px-3 py-1 rounded-[6px] text-[12px] font-semibold cursor-pointer transition-colors duration-150 ${
+                  owner === m ? 'text-[#171615]' : 'text-[#6E685F]'
                 }`}
               >
                 {m === 'me' ? 'Me' : 'Her'}
@@ -189,7 +201,13 @@ export function RoutinesView({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-5">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+        <div
+          key={owner}
+          className={`space-y-5 ${
+            ownerAnim === 'next' ? 'anim-owner-next' : ownerAnim === 'prev' ? 'anim-owner-prev' : ''
+          }`}
+        >
         {/* Weekly Auto-Fill Strip (Me only — Her is unscheduled drop-in) */}
         {owner === 'me' && (
           <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-4 space-y-3">
@@ -277,6 +295,7 @@ export function RoutinesView({
               </div>
             );
           })}
+        </div>
         </div>
       </div>
 

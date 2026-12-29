@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #F5F0E5;
-  --bg-surface: #FAF7F0;
-  --bg-well: #EAE3D5;
-  --ink-primary: #171614;
-  --ink-secondary: #5E5B55;
-  --ink-tertiary: #A39D92;
-  --hairline: #E2DCD0;
+  --bg-canvas: #F5F1E9;
+  --bg-surface: #FBF9F4;
+  --bg-well: #EAE4D9;
+  --ink-primary: #171615;
+  --ink-secondary: #6E685F;
+  --ink-tertiary: #8C857B;
+  --hairline: #E3DDD2;
   --danger: #C83E2B;
 }
 
@@ -21,7 +21,9 @@ body,
 #root {
   margin: 0;
   padding: 0;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
@@ -52,8 +54,8 @@ body,
 }
 
 .fuchun-mask {
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 58%, rgba(0, 0, 0, 0) 100%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 58%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.96) 72%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.96) 72%, rgba(0, 0, 0, 0) 100%);
 }
 
 .castiglione-mask {
@@ -73,11 +75,19 @@ body,
   );
 }
 
+.fuchun-ink {
+  filter: saturate(0.12) brightness(1.15) contrast(1.16);
+}
+
+.castiglione-ink {
+  filter: saturate(0.55) brightness(1.12) contrast(1.08);
+}
+
 .trash-scrim {
   background: linear-gradient(
     180deg,
-    rgba(245, 240, 229, 0) 0%,
-    rgba(250, 247, 240, 0.94) 45%,
+    rgba(245, 241, 233, 0) 0%,
+    rgba(251, 249, 244, 0.94) 45%,
     #FFFFFF 100%
   );
 }
@@ -136,6 +146,21 @@ input[type='number']::-webkit-outer-spin-button {
   to   { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes ownerNext {
+  from { opacity: 0; transform: translateX(8px) scale(0.92); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes ownerPrev {
+  from { opacity: 0; transform: translateX(-8px) scale(0.92); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes cardSwap {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
 .anim-tab-enter {
   animation: tabEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -160,13 +185,36 @@ input[type='number']::-webkit-outer-spin-button {
   animation: sheetUp 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.anim-owner-next {
+  animation: ownerNext 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-owner-prev {
+  animation: ownerPrev 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-card-swap {
+  animation: cardSwap 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card-height-smooth {
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-tab-enter,
   .anim-push-enter,
   .anim-month-next,
   .anim-month-prev,
   .anim-backdrop,
-  .anim-sheet-up {
+  .anim-sheet-up,
+  .anim-owner-next,
+  .anim-owner-prev,
+  .anim-card-swap {
     animation: none !important;
+  }
+
+  .card-height-smooth {
+    transition: none !important;
   }
 }

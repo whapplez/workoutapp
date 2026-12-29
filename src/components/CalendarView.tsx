@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   CalendarEntry,
   Owner,
@@ -51,6 +51,9 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+const OWNER_MODES: OwnerView[] = ['me', 'her', 'both'];
+const OWNER_ORDER: Record<OwnerView, number> = { me: 0, her: 1, both: 2 };
+
 function buildMonthGrid(year: number, month0: number, todayIso: string): DayCellInfo[] {
   const first = new Date(year, month0, 1);
   const startOffset = first.getDay() === 0 ? 6 : first.getDay() - 1; // Monday-start
@@ -101,7 +104,35 @@ export function CalendarView({
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
   const [monthDir, setMonthDir] = useState<'next' | 'prev' | null>(null);
+  const [ownerAnim, setOwnerAnim] = useState<'next' | 'prev' | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  const cardContentRef = useRef<HTMLDivElement | null>(null);
+  const [cardTrayHeight, setCardTrayHeight] = useState<number | null>(null);
+  const [cardHeightReady, setCardHeightReady] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = cardContentRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      setCardTrayHeight((prev) => (prev === h ? prev : h));
+    };
+    measure();
+    const raf = requestAnimationFrame(() => setCardHeightReady(true));
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
+  const selectOwnerView = (mode: OwnerView) => {
+    if (mode === ownerView) return;
+    setOwnerAnim(OWNER_ORDER[mode] > OWNER_ORDER[ownerView] ? 'next' : 'prev');
+    onOwnerViewChange(mode);
+  };
 
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -267,13 +298,13 @@ export function CalendarView({
   ) => {
     const isDone = entry.status === 'done';
     const isDraggingThis = drag?.active && drag.entry.id === entry.id;
-    const width = opts?.splitSide ? 19 : 36;
+    const width = opts?.splitSide ? 18 : 34;
     const radius = opts?.splitSide === 'left'
       ? '9px 3px 3px 9px'
       : opts?.splitSide === 'right'
         ? '3px 9px 9px 3px'
         : '9px';
-    const iconSize = opts?.splitSide ? 12.5 : 18;
+    const iconSize = opts?.splitSide ? 12 : 17;
 
     return (
       <div
@@ -283,7 +314,7 @@ export function CalendarView({
         onPointerCancel={handlePointerCancel}
         style={{
           width,
-          height: 36,
+          height: 34,
           borderRadius: radius,
           backgroundColor: isDone ? entry.color_hex : entry.tint_hex,
           color: isDone ? '#FBF9F4' : entry.color_hex,
@@ -326,28 +357,28 @@ export function CalendarView({
           src="/art/fuchun-header.jpg"
           alt=""
           aria-hidden="true"
-          className="w-full h-[168px] object-cover object-[center_36%] opacity-[0.82] mix-blend-multiply fuchun-mask pointer-events-none select-none block"
+          className="w-full h-auto max-h-[18dvh] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
         />
       </div>
 
       {/* Top Header: Month + Owner Switcher */}
-      <header className="relative z-10 px-4 pt-1 pb-3 flex items-center justify-between gap-2">
+      <header className="relative z-10 shrink-0 px-4 pt-1 pb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-0.5 min-w-0">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="w-7 h-7 flex items-center justify-center text-[#5E5B55] hover:text-[#171614] cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Previous month"
           >
             <ChevronLeft size={16} />
           </button>
-          <h1 className="font-serif-display text-[25px] font-semibold leading-7 text-[#171614] truncate">
+          <h1 className="font-serif-display text-[25px] font-semibold leading-7 text-[#171615] truncate">
             {MONTH_NAMES[viewMonth]}
           </h1>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="w-7 h-7 flex items-center justify-center text-[#5E5B55] hover:text-[#171614] cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Next month"
           >
             <ChevronRight size={16} />
@@ -355,18 +386,24 @@ export function CalendarView({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center p-[3px] rounded-lg bg-[#EAE3D5]/90 backdrop-blur-[1px]">
-            {(['me', 'her', 'both'] as OwnerView[]).map((mode) => {
+          <div className="relative grid grid-cols-3 p-[3px] rounded-lg bg-[#EAE4D9]/90 backdrop-blur-[1px]">
+            <span
+              aria-hidden="true"
+              className="absolute top-[3px] bottom-[3px] left-[3px] rounded-[6px] bg-[#FBF9F4] border border-[#D8D1C4] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+              style={{
+                width: 'calc((100% - 6px) / 3)',
+                transform: `translateX(${OWNER_ORDER[ownerView] * 100}%)`,
+              }}
+            />
+            {OWNER_MODES.map((mode) => {
               const active = ownerView === mode;
               return (
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => onOwnerViewChange(mode)}
-                  className={`px-2.5 py-1 rounded-[6px] text-[12px] font-semibold leading-4 cursor-pointer transition ${
-                    active
-                      ? 'bg-[#FAF7F0] text-[#171614] border border-[#D8D1C4]'
-                      : 'text-[#5E5B55] border border-transparent'
+                  onClick={() => selectOwnerView(mode)}
+                  className={`relative z-10 px-2.5 py-1 rounded-[6px] text-[12px] font-semibold leading-4 cursor-pointer transition-colors duration-150 ${
+                    active ? 'text-[#171615]' : 'text-[#6E685F]'
                   }`}
                 >
                   {mode === 'me' ? 'Me' : mode === 'her' ? 'Her' : 'Both'}
@@ -379,7 +416,7 @@ export function CalendarView({
       </header>
 
       {/* Weekday Strip (Monday start) */}
-      <div className="mx-4 grid grid-cols-7 gap-1 pb-1.5 border-b border-[#E3DDD2] text-center">
+      <div className="mx-4 grid grid-cols-7 gap-1 pb-1 border-b border-[#E3DDD2] text-center shrink-0">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
           <span
             key={i}
@@ -390,10 +427,10 @@ export function CalendarView({
         ))}
       </div>
 
-      {/* Month Grid — Invariant 24×24 date boxes + Invariant 36px tile rail */}
+      {/* Month Grid — Invariant 24×24 date boxes + Invariant 34px tile rail */}
       <div
         key={`${viewYear}-${viewMonth}`}
-        className={`px-4 pt-1.5 grid grid-cols-7 gap-x-1 gap-y-1 ${
+        className={`px-4 pt-1 grid grid-cols-7 gap-x-1 gap-y-0.5 shrink-0 ${
           monthDir === 'next'
             ? 'anim-month-next'
             : monthDir === 'prev'
@@ -439,11 +476,11 @@ export function CalendarView({
                 if (!cell.inMonth || suppressClickRef.current || dragRef.current?.active) return;
                 onSelectDate(cell.iso);
               }}
-              className="h-[68px] flex flex-col items-center pt-1 gap-1 cursor-pointer select-none"
+              className="h-[66px] flex flex-col items-center pt-1 gap-[5px] cursor-pointer select-none"
             >
               {/* Fixed 24×24px date container guarantees 0.0px vertical drift */}
               <div
-                className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-mono-num text-[12px] font-semibold leading-none"
+                className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-mono-num text-[11.5px] font-semibold leading-none transition-colors duration-150"
                 style={{
                   backgroundColor: cell.isToday ? '#171615' : 'transparent',
                   color: cell.isToday
@@ -457,16 +494,29 @@ export function CalendarView({
                 {cell.num}
               </div>
 
-              {/* Fixed 40×36px tile slot */}
+              {/* Fixed 38×34px tile slot */}
               <div
-                className="w-[40px] h-[36px] flex items-center justify-center shrink-0 rounded-[9px] transition-colors"
+                className="w-[38px] h-[34px] flex items-center justify-center shrink-0 rounded-[9px] transition-colors"
                 style={{
                   backgroundColor: isHovered ? '#EAE4D9' : 'transparent',
                   outline: isHovered ? '1.5px solid #171615' : 'none',
                   outlineOffset: '-1.5px',
                 }}
               >
-                {tileContent}
+                {tileContent ? (
+                  <div
+                    key={ownerView}
+                    className={
+                      ownerAnim === 'next'
+                        ? 'anim-owner-next'
+                        : ownerAnim === 'prev'
+                          ? 'anim-owner-prev'
+                          : ''
+                    }
+                  >
+                    {tileContent}
+                  </div>
+                ) : null}
               </div>
             </div>
           );
@@ -475,16 +525,22 @@ export function CalendarView({
 
       {/* Selected-Day Card Area (Zero left stripe, zero rest-day text, zero "+ Add Her" on Me) */}
       <div
-        className="mt-auto px-4 pt-3 pb-3 space-y-2 transition-opacity duration-150"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-2 pb-2.5 flex flex-col transition-opacity duration-150"
         style={{ opacity: isDragging ? 0 : 1, pointerEvents: isDragging ? 'none' : 'auto' }}
       >
+        <div
+          className={`mt-auto shrink-0 overflow-hidden ${cardHeightReady ? 'card-height-smooth' : ''}`}
+          style={{ height: cardTrayHeight !== null ? cardTrayHeight : 'auto' }}
+        >
+          <div ref={cardContentRef}>
+            <div key={`${selectedDate}-${ownerView}`} className="anim-card-swap space-y-2">
         {visibleSelected.map((entry) => {
           const isDone = entry.status === 'done';
           const preview = visibleSelected.length === 1 ? getPreviewText(entry) : '';
           return (
             <div
               key={entry.id}
-              className="bg-[#FAF7F0] border border-[#E2DCD0] rounded-[14px] p-4"
+              className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-3.5"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -518,7 +574,7 @@ export function CalendarView({
               </div>
 
               {preview && (
-                <div className="mt-3 pt-2.5 border-t border-[#E3DDD2] text-[12.5px] text-[#6E685F] truncate">
+                <div className="mt-2.5 pt-2 border-t border-[#E3DDD2] text-[12.5px] text-[#6E685F] truncate">
                   {preview}
                 </div>
               )}
@@ -527,20 +583,23 @@ export function CalendarView({
         })}
 
         {canAddMore && (
-          <div className="bg-[#FAF7F0] border border-[#E2DCD0] rounded-[14px] px-4 py-3 flex items-center justify-between">
-            <span className="font-display text-[15px] font-semibold text-[#171614]">
+          <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] px-4 py-3 flex items-center justify-between">
+            <span className="font-display text-[15px] font-semibold text-[#171615]">
               {formatShortDate(selectedDate)}
             </span>
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="w-9 h-9 rounded-full bg-[#EAE3D5] text-[#171614] flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 rounded-full bg-[#EAE4D9] text-[#171615] flex items-center justify-center cursor-pointer"
               aria-label="Add workout"
             >
               <PlusIcon size={17} />
             </button>
           </div>
         )}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Smooth Bottom White-Fade Trash Zone (shown only while dragging) */}
@@ -553,7 +612,7 @@ export function CalendarView({
           className={`w-14 h-14 rounded-full flex items-center justify-center border-[1.5px] transition-all duration-150 ${
             drag?.overTrash
               ? 'trash-armed scale-115 bg-[#C83E2B] border-[#C83E2B] text-white'
-              : 'bg-white border-[#D5CEC2] text-[#171614]'
+              : 'bg-white border-[#D5CEC2] text-[#171615]'
           }`}
         >
           <TrashIcon size={22} />
@@ -567,8 +626,8 @@ export function CalendarView({
           style={{
             left: drag.x,
             top: drag.y,
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             backgroundColor: drag.entry.status === 'done' ? drag.entry.color_hex : drag.entry.tint_hex,
             color: drag.entry.status === 'done' ? '#FBF9F4' : drag.entry.color_hex,
             border: drag.entry.status === 'done'
@@ -576,7 +635,7 @@ export function CalendarView({
               : `1.5px dashed ${drag.entry.color_hex}`,
           }}
         >
-          <WorkoutIcon icon={drag.entry.icon} size={18} />
+          <WorkoutIcon icon={drag.entry.icon} size={17} />
         </div>
       )}
 
