@@ -7,8 +7,8 @@ interface RoutinesViewProps {
   templateExercises: TemplateExercise[];
   exercises: Exercise[];
   onStartTemplateToday: (tpl: WorkoutTemplate) => void;
-  onFillNext4Weeks: () => number;
-  onAssignWeekdayTemplate: (weekdayMon0: number, templateId: string | null) => void;
+  onFillNext4Weeks: (owner: Owner) => number;
+  onAssignWeekdayTemplate: (owner: Owner, weekdayMon0: number, templateId: string | null) => void;
   onCreateTemplate: (input: {
     owner: Owner;
     name: string;
@@ -90,14 +90,6 @@ export function RoutinesView({
     [templates, owner],
   );
 
-  const hisSchedulable = useMemo(
-    () =>
-      templates
-        .filter((t) => !t.deleted_at && t.owner === 'me')
-        .sort((a, b) => a.sort_order - b.sort_order),
-    [templates],
-  );
-
   const exerciseById = useMemo(
     () => new Map(exercises.filter((e) => !e.deleted_at).map((e) => [e.id, e])),
     [exercises],
@@ -106,15 +98,20 @@ export function RoutinesView({
   const weeklyPlan = useMemo(() => {
     const map = new Map<number, WorkoutTemplate>();
     templates.forEach((t) => {
-      if (!t.deleted_at && t.owner === 'me' && t.default_weekday != null) {
+      if (!t.deleted_at && t.owner === owner && t.default_weekday != null) {
         map.set(t.default_weekday, t);
       }
     });
     return map;
-  }, [templates]);
+  }, [templates, owner]);
 
   const handleAutoFill = () => {
-    const count = onFillNext4Weeks();
+    if (weeklyPlan.size === 0) {
+      setFillMsg('Pick days above');
+      setTimeout(() => setFillMsg(''), 2200);
+      return;
+    }
+    const count = onFillNext4Weeks(owner);
     setFillMsg(count > 0 ? `Scheduled ${count}` : 'All set');
     setTimeout(() => setFillMsg(''), 2200);
   };
@@ -208,46 +205,44 @@ export function RoutinesView({
             ownerAnim === 'next' ? 'anim-owner-next' : ownerAnim === 'prev' ? 'anim-owner-prev' : ''
           }`}
         >
-        {/* Weekly Auto-Fill Strip (Me only — Her is unscheduled drop-in) */}
-        {owner === 'me' && (
-          <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-4 space-y-3">
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {WEEKDAYS.map((wd, idx) => {
-                const tpl = weeklyPlan.get(idx);
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setPickingWeekday(idx)}
-                    className="flex flex-col items-center gap-1.5 cursor-pointer"
+        {/* Weekly Auto-Fill Strip (shown for both Me and Her) */}
+        <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-4 space-y-3">
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {WEEKDAYS.map((wd, idx) => {
+              const tpl = weeklyPlan.get(idx);
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setPickingWeekday(idx)}
+                  className="flex flex-col items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="font-mono-num text-[11px] font-semibold text-[#6E685F]">
+                    {wd}
+                  </span>
+                  <div
+                    className="w-9 h-9 rounded-[9px] flex items-center justify-center"
+                    style={
+                      tpl
+                        ? { backgroundColor: tpl.color_hex, color: '#FBF9F4' }
+                        : { backgroundColor: '#F5F1E9', border: '1.5px dashed #D5CEC2', color: 'transparent' }
+                    }
                   >
-                    <span className="font-mono-num text-[11px] font-semibold text-[#6E685F]">
-                      {wd}
-                    </span>
-                    <div
-                      className="w-9 h-9 rounded-[9px] flex items-center justify-center"
-                      style={
-                        tpl
-                          ? { backgroundColor: tpl.color_hex, color: '#FBF9F4' }
-                          : { backgroundColor: '#F5F1E9', border: '1.5px dashed #D5CEC2', color: 'transparent' }
-                      }
-                    >
-                      {tpl ? <WorkoutIcon icon={tpl.icon} size={17} /> : null}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleAutoFill}
-              className="w-full h-10 rounded-full bg-[#171615] text-[#FBF9F4] text-[13px] font-semibold cursor-pointer"
-            >
-              {fillMsg || 'Fill Next 4 Weeks'}
-            </button>
+                    {tpl ? <WorkoutIcon icon={tpl.icon} size={17} /> : null}
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        )}
+
+          <button
+            type="button"
+            onClick={handleAutoFill}
+            className="w-full h-10 rounded-full bg-[#171615] text-[#FBF9F4] text-[13px] font-semibold cursor-pointer"
+          >
+            {fillMsg || 'Fill Next 4 Weeks'}
+          </button>
+        </div>
 
         {/* Template List */}
         <div className="space-y-2.5">
@@ -328,7 +323,6 @@ export function RoutinesView({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Routine name"
-              autoFocus
               required
               className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#E3DDD2] text-[15px] text-[#171615] outline-none focus:border-[#171615]"
             />
@@ -411,14 +405,14 @@ export function RoutinesView({
               </button>
             </div>
 
-            {hisSchedulable.map((tpl) => {
+            {ownerTemplates.map((tpl) => {
               const selected = weeklyPlan.get(pickingWeekday)?.id === tpl.id;
               return (
                 <button
                   key={tpl.id}
                   type="button"
                   onClick={() => {
-                    onAssignWeekdayTemplate(pickingWeekday, tpl.id);
+                    onAssignWeekdayTemplate(owner, pickingWeekday, tpl.id);
                     setPickingWeekday(null);
                   }}
                   className={`w-full flex items-center justify-between p-3 rounded-xl cursor-pointer transition ${
@@ -443,7 +437,7 @@ export function RoutinesView({
             <button
               type="button"
               onClick={() => {
-                onAssignWeekdayTemplate(pickingWeekday, null);
+                onAssignWeekdayTemplate(owner, pickingWeekday, null);
                 setPickingWeekday(null);
               }}
               className="w-full h-11 rounded-xl border border-[#E3DDD2] text-[13.5px] font-semibold text-[#6E685F] cursor-pointer"

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CalendarEntry,
   Owner,
@@ -53,6 +53,14 @@ const MONTH_NAMES = [
 
 const OWNER_MODES: OwnerView[] = ['me', 'her', 'both'];
 const OWNER_ORDER: Record<OwnerView, number> = { me: 0, her: 1, both: 2 };
+const COLLAPSED_SHEET_H = 118;
+
+function getMonthFontSize(name: string): number {
+  if (name.length <= 5) return 25;
+  if (name.length <= 7) return 21.5;
+  if (name.length === 8) return 19;
+  return 17.5; // September
+}
 
 function buildMonthGrid(year: number, month0: number, todayIso: string): DayCellInfo[] {
   const first = new Date(year, month0, 1);
@@ -107,26 +115,34 @@ export function CalendarView({
   const [ownerAnim, setOwnerAnim] = useState<'next' | 'prev' | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const cardContentRef = useRef<HTMLDivElement | null>(null);
-  const [cardTrayHeight, setCardTrayHeight] = useState<number | null>(null);
-  const [cardHeightReady, setCardHeightReady] = useState(false);
+  // Horizontal month swipe state
+  const [monthSwipeX, setMonthSwipeX] = useState(0);
+  const [monthSwiping, setMonthSwiping] = useState(false);
+  const monthSwipeRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    locked: 'h' | 'v' | null;
+  } | null>(null);
 
-  useLayoutEffect(() => {
-    const el = cardContentRef.current;
-    if (!el) return;
-    const measure = () => {
-      const h = Math.ceil(el.getBoundingClientRect().height);
-      setCardTrayHeight((prev) => (prev === h ? prev : h));
-    };
-    measure();
-    const raf = requestAnimationFrame(() => setCardHeightReady(true));
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, []);
+  // Single fixed-height expandable bottom workout sheet
+  const calendarRootRef = useRef<HTMLDivElement | null>(null);
+  const sheetScrollRef = useRef<HTMLDivElement | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [sheetDragH, setSheetDragH] = useState<number | null>(null);
+  const sheetSuppressTapRef = useRef(false);
+  const sheetGestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    baseH: number;
+    maxH: number;
+    locked: 'v' | 'h' | null;
+    fromHandle: boolean;
+  } | null>(null);
+
+  const getExpandedSheetH = () =>
+    Math.max(300, Math.min(540, (calendarRootRef.current?.clientHeight ?? 620) - 72));
 
   const selectOwnerView = (mode: OwnerView) => {
     if (mode === ownerView) return;
@@ -179,16 +195,24 @@ export function CalendarView({
     [exercises],
   );
 
-  const getPreviewText = (entry: CalendarEntry): string => {
-    if (!entry.template_id) return '';
-    const items = templateExercises
+  const getWorkoutExercises = (entry: CalendarEntry) => {
+    if (!entry.template_id) return [];
+    return templateExercises
       .filter((te) => te.template_id === entry.template_id && !te.deleted_at)
       .sort((a, b) => a.order_index - b.order_index)
-      .slice(0, 3);
-    return items
-      .map((te) => exerciseById.get(te.exercise_id)?.name ?? '')
-      .filter(Boolean)
-      .map((n) => n.replace(/\s*\(.*?\)\s*/g, '').trim())
+      .map((te) => ({
+        name: exerciseById.get(te.exercise_id)?.name ?? '',
+        sets: te.default_sets,
+        reps: te.target_reps,
+        notes: te.notes,
+      }))
+      .filter((x) => Boolean(x.name));
+  };
+
+  const getPreviewText = (entry: CalendarEntry): string => {
+    return getWorkoutExercises(entry)
+      .slice(0, 3)
+      .map((x) => x.name.replace(/\s*\(.*?\)\s*/g, '').trim())
       .join(' · ');
   };
 
@@ -197,6 +221,114 @@ export function CalendarView({
     const dt = new Date(viewYear, viewMonth + delta, 1);
     setViewYear(dt.getFullYear());
     setViewMonth(dt.getMonth());
+  };
+
+  const handleGridPointerDown = (e: React.PointerEvent) => {
+    if (dragRef.current) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    monthSwipeRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      locked: null,
+    };
+  };
+
+  const handleGridPointerMove = (e: React.PointerEvent) => {
+    const g = monthSwipeRef.current;
+    if (!g || g.pointerId !== e.pointerId || dragRef.current) return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (g.locked === null && Math.hypot(dx, dy) > 10) {
+      g.locked = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'h' : 'v';
+    }
+    if (g.locked === 'h') {
+      setMonthSwiping(true);
+      setMonthSwipeX(Math.max(-56, Math.min(56, dx * 0.35)));
+    }
+  };
+
+  const handleGridPointerUp = (e: React.PointerEvent) => {
+    const g = monthSwipeRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const dx = e.clientX - g.startX;
+    const wasHorizontal = g.locked === 'h';
+    monthSwipeRef.current = null;
+    setMonthSwiping(false);
+    setMonthSwipeX(0);
+    if (wasHorizontal && Math.abs(dx) >= 44) {
+      shiftMonth(dx < 0 ? 1 : -1);
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 180);
+    }
+  };
+
+  const handleGridPointerCancel = () => {
+    monthSwipeRef.current = null;
+    setMonthSwiping(false);
+    setMonthSwipeX(0);
+  };
+
+  const handleSheetPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const target = e.target as HTMLElement;
+    const fromHandle = Boolean(target.closest('[data-sheet-handle]'));
+    if (!fromHandle && target.closest('button')) return;
+    if (sheetExpanded && !fromHandle && (sheetScrollRef.current?.scrollTop ?? 0) > 2) return;
+    const maxH = getExpandedSheetH();
+    sheetGestureRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseH: sheetExpanded ? maxH : COLLAPSED_SHEET_H,
+      maxH,
+      locked: null,
+      fromHandle,
+    };
+  };
+
+  const handleSheetPointerMove = (e: React.PointerEvent) => {
+    const g = sheetGestureRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (g.locked === null && Math.hypot(dx, dy) > 8) {
+      g.locked = Math.abs(dy) >= Math.abs(dx) ? 'v' : 'h';
+      if (g.locked === 'v') {
+        try {
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        } catch {
+          // ignore capture failures on synthetic events
+        }
+      }
+    }
+    if (g.locked !== 'v') return;
+    if (!sheetExpanded && dy < 0) {
+      setSheetDragH(Math.max(COLLAPSED_SHEET_H, Math.min(g.maxH, g.baseH - dy)));
+    } else if (sheetExpanded && (g.fromHandle || (sheetScrollRef.current?.scrollTop ?? 0) <= 0) && dy > 0) {
+      setSheetDragH(Math.max(COLLAPSED_SHEET_H, Math.min(g.maxH, g.baseH - dy)));
+    }
+  };
+
+  const finishSheetGesture = () => {
+    const g = sheetGestureRef.current;
+    if (!g) return;
+    sheetGestureRef.current = null;
+    if (sheetDragH !== null) {
+      if (!sheetExpanded && sheetDragH - COLLAPSED_SHEET_H >= 34) {
+        setSheetExpanded(true);
+      } else if (sheetExpanded && g.maxH - sheetDragH >= 38) {
+        setSheetExpanded(false);
+      }
+      sheetSuppressTapRef.current = true;
+      window.setTimeout(() => {
+        sheetSuppressTapRef.current = false;
+      }, 180);
+    }
+    setSheetDragH(null);
   };
 
   const startDrag = (e: React.PointerEvent, entry: CalendarEntry) => {
@@ -349,36 +481,45 @@ export function CalendarView({
 
   const isDragging = Boolean(drag?.active);
 
+  useEffect(() => {
+    if (isDragging) setSheetExpanded(false);
+  }, [isDragging]);
+
+  const sheetTargetH = sheetDragH ?? (sheetExpanded ? getExpandedSheetH() : COLLAPSED_SHEET_H);
+
   return (
-    <div className="flex flex-col flex-1 relative min-h-0 overflow-hidden">
+    <div ref={calendarRootRef} className="flex flex-col flex-1 relative min-h-0 overflow-hidden">
       {/* Huang Gongwang — Dwelling in the Fuchun Mountains (historical handscroll header) */}
       <div className="relative shrink-0">
         <img
           src="/art/fuchun-header.jpg"
           alt=""
           aria-hidden="true"
-          className="w-full h-auto max-h-[18dvh] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
+          className="w-full h-auto max-h-[16dvh] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
         />
       </div>
 
       {/* Top Header: Month + Owner Switcher */}
-      <header className="relative z-10 shrink-0 px-4 pt-1 pb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-0.5 min-w-0">
+      <header className="relative z-10 shrink-0 px-4 pt-1 pb-1.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-0 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="w-7 h-7 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
+            className="w-6 h-7 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Previous month"
           >
             <ChevronLeft size={16} />
           </button>
-          <h1 className="font-serif-display text-[25px] font-semibold leading-7 text-[#171615] truncate">
+          <h1
+            style={{ fontSize: `${getMonthFontSize(MONTH_NAMES[viewMonth])}px` }}
+            className="font-serif-display font-semibold leading-7 text-[#171615] whitespace-nowrap transition-[font-size] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          >
             {MONTH_NAMES[viewMonth]}
           </h1>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="w-7 h-7 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
+            className="w-6 h-7 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Next month"
           >
             <ChevronRight size={16} />
@@ -427,17 +568,28 @@ export function CalendarView({
         ))}
       </div>
 
-      {/* Month Grid — Invariant 24×24 date boxes + Invariant 34px tile rail */}
+      {/* Month Grid — Fixed 6-row slot so card never overlaps row 6 (e.g. May 2026) + horizontal swipe */}
       <div
-        key={`${viewYear}-${viewMonth}`}
-        className={`px-4 pt-1 grid grid-cols-7 gap-x-1 gap-y-0.5 shrink-0 ${
-          monthDir === 'next'
-            ? 'anim-month-next'
-            : monthDir === 'prev'
-              ? 'anim-month-prev'
-              : ''
-        }`}
+        className="flex-1 min-h-0 flex flex-col justify-start overflow-hidden"
+        style={{ touchAction: 'pan-y' }}
+        onPointerDown={handleGridPointerDown}
+        onPointerMove={handleGridPointerMove}
+        onPointerUp={handleGridPointerUp}
+        onPointerCancel={handleGridPointerCancel}
       >
+        <div
+          key={`${viewYear}-${viewMonth}`}
+          style={{ transform: monthSwipeX ? `translateX(${monthSwipeX}px)` : undefined }}
+          className={`px-4 pt-1 grid grid-cols-7 grid-rows-6 gap-x-1 gap-y-0.5 flex-1 min-h-0 max-h-[396px] ${
+            monthSwiping ? '' : 'transition-transform duration-150 ease-out'
+          } ${
+            monthDir === 'next'
+              ? 'anim-month-next'
+              : monthDir === 'prev'
+                ? 'anim-month-prev'
+                : ''
+          }`}
+        >
         {cells.map((cell) => {
           const slot = byDate.get(cell.iso);
           const isSelected = cell.iso === selectedDate;
@@ -476,7 +628,7 @@ export function CalendarView({
                 if (!cell.inMonth || suppressClickRef.current || dragRef.current?.active) return;
                 onSelectDate(cell.iso);
               }}
-              className="h-[66px] flex flex-col items-center pt-1 gap-[5px] cursor-pointer select-none"
+              className="flex flex-col items-center justify-center gap-[5px] min-h-0 cursor-pointer select-none"
             >
               {/* Fixed 24×24px date container guarantees 0.0px vertical drift */}
               <div
@@ -522,82 +674,147 @@ export function CalendarView({
           );
         })}
       </div>
+      </div>
 
-      {/* Selected-Day Card Area (Zero left stripe, zero rest-day text, zero "+ Add Her" on Me) */}
-      <div
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-2 pb-2.5 flex flex-col transition-opacity duration-150"
-        style={{ opacity: isDragging ? 0 : 1, pointerEvents: isDragging ? 'none' : 'auto' }}
-      >
+      {/* Fixed spacer reserving room for the collapsed 118px card strictly below row 6 */}
+      <div className="h-[130px] shrink-0" />
+
+      {/* Backdrop when workout card sheet is expanded */}
+      {sheetExpanded && !isDragging && (
         <div
-          className={`mt-auto shrink-0 overflow-hidden ${cardHeightReady ? 'card-height-smooth' : ''}`}
-          style={{ height: cardTrayHeight !== null ? cardTrayHeight : 'auto' }}
-        >
-          <div ref={cardContentRef}>
-            <div key={`${selectedDate}-${ownerView}`} className="anim-card-swap space-y-2">
-        {visibleSelected.map((entry) => {
-          const isDone = entry.status === 'done';
-          const preview = visibleSelected.length === 1 ? getPreviewText(entry) : '';
-          return (
-            <div
-              key={entry.id}
-              className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-3.5"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-9 h-9 rounded-[9px] flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: isDone ? entry.color_hex : entry.tint_hex,
-                      color: isDone ? '#FBF9F4' : entry.color_hex,
-                      border: isDone ? '1.5px solid transparent' : `1.5px dashed ${entry.color_hex}`,
-                    }}
-                  >
-                    <WorkoutIcon icon={entry.icon} size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-display text-[17px] font-semibold leading-5 text-[#171615] truncate">
-                      {entry.title}
-                    </div>
-                    <div className="text-[12px] text-[#6E685F] mt-0.5">
-                      {formatShortDate(entry.date_iso)}
-                    </div>
-                  </div>
-                </div>
+          className="anim-backdrop absolute inset-0 z-20 bg-[#171615]/18"
+          onClick={() => setSheetExpanded(false)}
+        />
+      )}
 
+      {/* Single Fixed-Height Expandable Workout Card (swipe up to expand & scroll) */}
+      <div
+        onPointerDown={handleSheetPointerDown}
+        onPointerMove={handleSheetPointerMove}
+        onPointerUp={finishSheetGesture}
+        onPointerCancel={finishSheetGesture}
+        style={{
+          height: sheetTargetH,
+          opacity: isDragging ? 0 : 1,
+          pointerEvents: isDragging ? 'none' : 'auto',
+        }}
+        className={`absolute left-3 right-3 bottom-2.5 z-30 flex flex-col bg-[#FBF9F4] border border-[#E3DDD2] rounded-[18px] shadow-[0_6px_24px_rgba(23,22,21,0.08)] overflow-hidden ${
+          sheetDragH === null
+            ? 'transition-[height,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]'
+            : ''
+        }`}
+      >
+        {/* Drag Handle */}
+        <button
+          type="button"
+          data-sheet-handle="true"
+          onClick={() => {
+            if (sheetSuppressTapRef.current) return;
+            setSheetExpanded((prev) => !prev);
+          }}
+          aria-label={sheetExpanded ? 'Collapse workout details' : 'Expand workout details'}
+          className="w-full pt-2 pb-1 flex items-center justify-center shrink-0 cursor-pointer touch-none"
+        >
+          <span className="w-9 h-[4px] rounded-full bg-[#D8D1C4]" />
+        </button>
+
+        {/* Scrollable Sheet Body */}
+        <div
+          ref={sheetScrollRef}
+          style={{ touchAction: sheetExpanded ? 'pan-y' : 'none' }}
+          className={`flex-1 min-h-0 px-3.5 pb-2.5 ${
+            sheetExpanded ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden'
+          }`}
+        >
+          <div key={`${selectedDate}-${ownerView}`} className="anim-card-swap divide-y divide-[#E3DDD2]">
+            {visibleSelected.map((entry) => {
+              const isDone = entry.status === 'done';
+              const workoutItems = sheetExpanded ? getWorkoutExercises(entry) : [];
+              const preview = !sheetExpanded ? getPreviewText(entry) : '';
+              return (
+                <div key={entry.id} className="py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-9 h-9 rounded-[9px] flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: isDone ? entry.color_hex : entry.tint_hex,
+                          color: isDone ? '#FBF9F4' : entry.color_hex,
+                          border: isDone ? '1.5px solid transparent' : `1.5px dashed ${entry.color_hex}`,
+                        }}
+                      >
+                        <WorkoutIcon icon={entry.icon} size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-display text-[17px] font-semibold leading-5 text-[#171615] truncate">
+                          {entry.title}
+                        </div>
+                        <div className="text-[12px] text-[#6E685F] mt-0.5">
+                          {formatShortDate(entry.date_iso)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onStartEntry(entry)}
+                      className="h-9 px-4 rounded-full bg-[#171615] text-[#FBF9F4] text-[13px] font-semibold shrink-0 cursor-pointer"
+                    >
+                      {isDone ? 'Edit' : 'Start'}
+                    </button>
+                  </div>
+
+                  {!sheetExpanded && preview && (
+                    <div className="mt-2 pt-1.5 border-t border-[#E3DDD2] text-[12px] text-[#6E685F] truncate">
+                      {preview}
+                    </div>
+                  )}
+
+                  {sheetExpanded && workoutItems.length > 0 && (
+                    <div className="mt-2.5 pt-1 border-t border-[#E3DDD2] divide-y divide-[#E3DDD2]/70">
+                      {workoutItems.map((item, idx) => (
+                        <div
+                          key={`${entry.id}-ex-${idx}`}
+                          className="py-2 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 flex items-baseline gap-2">
+                            <span className="font-mono-num text-[11px] text-[#8C857B] shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <span className="text-[13.5px] font-medium text-[#171615] truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="font-mono-num text-[12px] text-[#6E685F] shrink-0">
+                            {item.sets}×{item.reps}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {canAddMore && (
+              <div
+                className={`flex items-center justify-between ${
+                  visibleSelected.length === 0 ? 'min-h-[82px]' : 'py-2.5'
+                }`}
+              >
+                <span className="font-display text-[15px] font-semibold text-[#171615]">
+                  {formatShortDate(selectedDate)}
+                </span>
                 <button
                   type="button"
-                  onClick={() => onStartEntry(entry)}
-                  className="h-9 px-4 rounded-full bg-[#171615] text-[#FBF9F4] text-[13px] font-semibold shrink-0 cursor-pointer"
+                  onClick={() => setPickerOpen(true)}
+                  className="w-9 h-9 rounded-full bg-[#EAE4D9] text-[#171615] flex items-center justify-center cursor-pointer"
+                  aria-label="Add workout"
                 >
-                  {isDone ? 'Edit' : 'Start'}
+                  <PlusIcon size={17} />
                 </button>
               </div>
-
-              {preview && (
-                <div className="mt-2.5 pt-2 border-t border-[#E3DDD2] text-[12.5px] text-[#6E685F] truncate">
-                  {preview}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {canAddMore && (
-          <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] px-4 py-3 flex items-center justify-between">
-            <span className="font-display text-[15px] font-semibold text-[#171615]">
-              {formatShortDate(selectedDate)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className="w-9 h-9 rounded-full bg-[#EAE4D9] text-[#171615] flex items-center justify-center cursor-pointer"
-              aria-label="Add workout"
-            >
-              <PlusIcon size={17} />
-            </button>
-          </div>
-        )}
-            </div>
+            )}
           </div>
         </div>
       </div>

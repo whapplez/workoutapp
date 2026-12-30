@@ -4,6 +4,7 @@ import type {
   CalendarEntry,
   EntryExercise,
   Exercise,
+  Owner,
   OwnerView,
   SyncStatus,
   TemplateExercise,
@@ -409,17 +410,17 @@ export default function App() {
   };
 
   // ── Routine Auto-Fill & Explicit Weekday Assignment ────────────────────────
-  const handleFillNext4Weeks = (): number => {
+  const handleFillNext4Weeks = (targetOwner: Owner): number => {
     const todayIso = toDateIso(new Date());
     const byWd = new Map<number, WorkoutTemplate>();
     snapshot.templates.forEach((t) => {
-      if (!t.deleted_at && t.owner === 'me' && t.default_weekday != null) {
+      if (!t.deleted_at && t.owner === targetOwner && t.default_weekday != null) {
         byWd.set(t.default_weekday, t);
       }
     });
     const occupied = new Set(
       snapshot.calendar_entries
-        .filter((e) => !e.deleted_at && e.owner === 'me')
+        .filter((e) => !e.deleted_at && e.owner === targetOwner)
         .map((e) => e.date_iso),
     );
     const created: CalendarEntry[] = [];
@@ -431,7 +432,7 @@ export default function App() {
       if (!tpl) continue;
       created.push({
         id: uid(),
-        owner: 'me',
+        owner: targetOwner,
         date_iso: iso,
         template_id: tpl.id,
         title: tpl.name,
@@ -460,11 +461,15 @@ export default function App() {
     return created.length;
   };
 
-  const handleAssignWeekdayTemplate = async (weekday: number, templateId: string | null) => {
+  const handleAssignWeekdayTemplate = async (
+    targetOwner: Owner,
+    weekday: number,
+    templateId: string | null,
+  ) => {
     const now = Date.now();
     const updates: WorkoutTemplate[] = [];
     for (const t of snapshot.templates) {
-      if (t.deleted_at || t.owner !== 'me') continue;
+      if (t.deleted_at || t.owner !== targetOwner) continue;
       if (t.default_weekday === weekday && t.id !== templateId) {
         updates.push({ ...t, default_weekday: null, updated_at: now });
       } else if (t.id === templateId && t.default_weekday !== weekday) {

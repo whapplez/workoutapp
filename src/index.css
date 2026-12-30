@@ -197,10 +197,6 @@ input[type='number']::-webkit-outer-spin-button {
   animation: cardSwap 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.card-height-smooth {
-  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .anim-tab-enter,
   .anim-push-enter,
@@ -212,9 +208,5 @@ input[type='number']::-webkit-outer-spin-button {
   .anim-owner-prev,
   .anim-card-swap {
     animation: none !important;
-  }
-
-  .card-height-smooth {
-    transition: none !important;
   }
 }
