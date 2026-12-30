@@ -567,7 +567,7 @@ export function CalendarView({
           backgroundColor: isDone ? 'transparent' : entry.tint_hex,
           color: isDone ? '#F5F1E9' : entry.color_hex,
           border: isDone ? 'none' : `1.5px dashed ${entry.color_hex}`,
-          opacity: isDraggingThis ? 0.25 : isDroppingThis ? 0 : opts?.muted ? 0.45 : 1,
+          opacity: isDraggingThis ? 0.25 : isDroppingThis ? 0 : opts?.muted ? 0.58 : 1,
           transform: tilt,
           touchAction: 'none',
         }}
@@ -612,18 +612,8 @@ export function CalendarView({
 
   return (
     <div className="flex flex-col flex-1 relative min-h-0 overflow-hidden">
-      {/* Huang Gongwang — Dwelling in the Fuchun Mountains (historical handscroll header) */}
-      <div className="relative shrink-0">
-        <img
-          src="/art/fuchun-header.jpg"
-          alt=""
-          aria-hidden="true"
-          className="w-full h-auto max-h-[clamp(64px,13dvh,118px)] object-cover object-top opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
-        />
-      </div>
-
       {/* Top Header: Month + Owner Switcher */}
-      <header className="relative z-10 shrink-0 px-4 pt-0.5 pb-1.5 flex items-center justify-between gap-2">
+      <header className="relative z-20 shrink-0 px-4 pt-2.5 pb-2.5 flex items-center justify-between gap-2">
         <span
           ref={monthMeasureRef}
           aria-hidden="true"
@@ -632,30 +622,32 @@ export function CalendarView({
         >
           {MONTH_NAMES[viewMonth]}
         </span>
-        <div ref={monthSlotRef} className="flex items-center min-w-0 flex-1">
+        <div ref={monthSlotRef} className="flex items-end min-w-0 flex-1">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="w-[22px] h-8 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
+            className="w-[22px] h-[30px] shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Previous month"
           >
             <ChevronLeft size={16} />
           </button>
-          <div className="flex-1 min-w-0 flex flex-col items-center overflow-hidden">
-            <span className="font-mono-num text-[11px] font-bold tracking-[0.16em] text-[#4E4A44] leading-none mb-0.5 select-none">
-              {viewYear}
-            </span>
-            <h1
-              style={{ fontSize: `${monthFontSize}px` }}
-              className="w-full text-center font-serif-display font-semibold leading-none text-[#171615] whitespace-nowrap transition-[font-size] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            >
-              {MONTH_NAMES[viewMonth]}
-            </h1>
+          <div className="flex-1 min-w-0 flex justify-center overflow-visible">
+            <div className="inline-flex flex-col items-center">
+              <span className="self-start -ml-4 font-mono-num text-[11px] font-bold tracking-[0.16em] text-[#4E4A44] leading-none mb-0.5 select-none">
+                {viewYear}
+              </span>
+              <h1
+                style={{ fontSize: `${monthFontSize}px` }}
+                className="font-serif-display font-semibold leading-[1.18] text-[#171615] whitespace-nowrap transition-[font-size] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              >
+                {MONTH_NAMES[viewMonth]}
+              </h1>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="w-[22px] h-8 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
+            className="w-[22px] h-[30px] shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Next month"
           >
             <ChevronRight size={16} />
@@ -693,7 +685,7 @@ export function CalendarView({
       </header>
 
       {/* Weekday Strip (Monday start) */}
-      <div className="mx-4 grid grid-cols-7 gap-1 pb-2 border-b border-[#E3DDD2] text-center shrink-0">
+      <div className="relative z-10 mx-4 grid grid-cols-7 gap-1 pb-2 border-b border-[#E3DDD2] text-center shrink-0">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
           <span
             key={i}
@@ -707,7 +699,7 @@ export function CalendarView({
       {/* Month Grid — Fixed 6-row slot so card never overlaps row 6 (e.g. May 2026) + horizontal swipe */}
       <div
         data-no-tab-swipe="true"
-        className="flex-1 min-h-0 flex flex-col justify-start overflow-y-auto overflow-x-hidden overscroll-contain"
+        className="relative z-10 flex-1 min-h-0 flex flex-col justify-start overflow-y-auto overflow-x-hidden overscroll-contain"
         style={{ touchAction: 'pan-y' }}
         onPointerDown={handleGridPointerDown}
         onPointerMove={handleGridPointerMove}
@@ -777,7 +769,10 @@ export function CalendarView({
                     ? '#F5F1E9'
                     : cell.inMonth
                       ? '#171615'
-                      : '#BEB7AC',
+                      : '#7A7368',
+                  textShadow: cell.isToday
+                    ? undefined
+                    : '0 0 6px #F5F1E9, 0 0 3px #F5F1E9, 0 0 1px #F5F1E9',
                   border: !cell.isToday && isSelected ? '1.5px solid #171615' : '1.5px solid transparent',
                 }}
               >
@@ -814,9 +809,25 @@ export function CalendarView({
       </div>
       </div>
 
+      {/* Huang Gongwang — Remaining Mountain (soft static watermark, lowered so dissolve finishes halfway down floating card) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute left-0 right-0 bottom-[16px] z-0 overflow-hidden transition-opacity duration-200 ease-out"
+        style={{
+          height: 'clamp(205px, 31dvh, 268px)',
+          opacity: isDragging ? 0 : 0.36,
+        }}
+      >
+        <img
+          src="/art/fuchun-header.jpg"
+          alt=""
+          className="w-full h-full object-cover object-top mix-blend-multiply fuchun-ink fuchun-mask block"
+        />
+      </div>
+
       {/* Floating Inset Day Card (fixed height, minimal copy, full picker on Add) */}
       <div
-        className={`shrink-0 mx-4 mb-3 mt-1 h-[86px] rounded-[18px] bg-[#FBF9F4] border border-[#DFD8CB] px-4 flex flex-col justify-center overflow-hidden transition-opacity duration-150 ${
+        className={`relative z-10 shrink-0 mx-4 mb-3 mt-1 h-[86px] rounded-[18px] bg-[#FBF9F4]/95 border border-[#DFD8CB] px-4 flex flex-col justify-center overflow-hidden transition-opacity duration-150 ${
           visibleSelected.length <= 1 ? 'cursor-pointer' : ''
         }`}
         style={{
