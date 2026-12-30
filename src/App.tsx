@@ -831,9 +831,7 @@ export default function App() {
             } ${
               !isAuthed
                 ? 'flex flex-col flex-1 min-h-0 overflow-hidden'
-                : tab === 'calendar'
-                  ? 'safe-top-flush flex flex-col flex-1 min-h-0 overflow-hidden'
-                  : 'safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
+                : 'safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
             }`}
           >
             {tab === 'calendar' ? (

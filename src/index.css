@@ -57,10 +57,6 @@ body,
   padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
 }
 
-.safe-top-flush {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
 .safe-bottom {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
