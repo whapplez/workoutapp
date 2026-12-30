@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   CalendarEntry,
   Owner,
@@ -8,7 +8,7 @@ import type {
   Exercise,
 } from '../types';
 import { toDateIso, parseDateIso } from '../data/seedData';
-import { ChevronLeft, ChevronRight, CloseIcon, PlusIcon, TrashIcon, WorkoutIcon } from '../data/icons';
+import { CalendarTabIcon, ChevronLeft, ChevronRight, CloseIcon, PlusIcon, TrashIcon, WorkoutIcon } from '../data/icons';
 
 interface CalendarViewProps {
   entries: CalendarEntry[];
@@ -54,13 +54,6 @@ const MONTH_NAMES = [
 const OWNER_MODES: OwnerView[] = ['me', 'her', 'both'];
 const OWNER_ORDER: Record<OwnerView, number> = { me: 0, her: 1, both: 2 };
 const COLLAPSED_SHEET_H = 118;
-
-function getMonthFontSize(name: string): number {
-  if (name.length <= 5) return 25;
-  if (name.length <= 7) return 21.5;
-  if (name.length === 8) return 19;
-  return 17.5; // September
-}
 
 function buildMonthGrid(year: number, month0: number, todayIso: string): DayCellInfo[] {
   const first = new Date(year, month0, 1);
@@ -143,6 +136,28 @@ export function CalendarView({
 
   const getExpandedSheetH = () =>
     Math.max(300, Math.min(540, (calendarRootRef.current?.clientHeight ?? 620) - 72));
+
+  // Dynamic month title sizing so every month fills the available header width
+  const monthSlotRef = useRef<HTMLDivElement | null>(null);
+  const monthMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const [monthFontSize, setMonthFontSize] = useState(28);
+
+  useLayoutEffect(() => {
+    const slot = monthSlotRef.current;
+    const probe = monthMeasureRef.current;
+    if (!slot || !probe) return;
+    const recompute = () => {
+      const naturalW = probe.getBoundingClientRect().width;
+      const availW = Math.max(80, slot.clientWidth - 48); // subtract < (22px) + > (22px) + 4px margin
+      if (naturalW <= 0) return;
+      const next = Math.max(18, Math.min(32, Math.floor((availW / naturalW) * 32 * 10) / 10));
+      setMonthFontSize((prev) => (Math.abs(prev - next) < 0.2 ? prev : next));
+    };
+    recompute();
+    const ro = new ResizeObserver(recompute);
+    ro.observe(slot);
+    return () => ro.disconnect();
+  }, [viewMonth]);
 
   const selectOwnerView = (mode: OwnerView) => {
     if (mode === ownerView) return;
@@ -497,36 +512,47 @@ export function CalendarView({
           aria-hidden="true"
           className="w-full h-auto max-h-[16dvh] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
         />
+        <span className="absolute left-4 bottom-0.5 z-10 font-mono-num text-[11px] font-semibold tracking-[0.14em] text-[#6E685F] select-none pointer-events-none">
+          {viewYear}
+        </span>
       </div>
 
       {/* Top Header: Month + Owner Switcher */}
-      <header className="relative z-10 shrink-0 px-4 pt-1 pb-1.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-0 min-w-0 flex-1">
+      <header className="relative z-10 shrink-0 px-4 pt-0.5 pb-1.5 flex items-center justify-between gap-2">
+        <span
+          ref={monthMeasureRef}
+          aria-hidden="true"
+          style={{ fontSize: '32px' }}
+          className="font-serif-display font-semibold whitespace-nowrap invisible absolute pointer-events-none"
+        >
+          {MONTH_NAMES[viewMonth]}
+        </span>
+        <div ref={monthSlotRef} className="flex items-center gap-0 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="w-6 h-7 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
+            className="w-[22px] h-8 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Previous month"
           >
             <ChevronLeft size={16} />
           </button>
           <h1
-            style={{ fontSize: `${getMonthFontSize(MONTH_NAMES[viewMonth])}px` }}
-            className="font-serif-display font-semibold leading-7 text-[#171615] whitespace-nowrap transition-[font-size] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ fontSize: `${monthFontSize}px` }}
+            className="font-serif-display font-semibold leading-none text-[#171615] whitespace-nowrap transition-[font-size] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
             {MONTH_NAMES[viewMonth]}
           </h1>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="w-6 h-7 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
+            className="w-[22px] h-8 shrink-0 flex items-center justify-center text-[#6E685F] hover:text-[#171615] cursor-pointer"
             aria-label="Next month"
           >
             <ChevronRight size={16} />
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <div className="relative grid grid-cols-3 p-[3px] rounded-lg bg-[#EAE4D9]/90 backdrop-blur-[1px]">
             <span
               aria-hidden="true"
@@ -543,7 +569,7 @@ export function CalendarView({
                   key={mode}
                   type="button"
                   onClick={() => selectOwnerView(mode)}
-                  className={`relative z-10 px-2.5 py-1 rounded-[6px] text-[12px] font-semibold leading-4 cursor-pointer transition-colors duration-150 ${
+                  className={`relative z-10 px-2 py-1 rounded-[6px] text-[12px] font-semibold leading-4 cursor-pointer transition-colors duration-150 ${
                     active ? 'text-[#171615]' : 'text-[#6E685F]'
                   }`}
                 >
@@ -557,7 +583,7 @@ export function CalendarView({
       </header>
 
       {/* Weekday Strip (Monday start) */}
-      <div className="mx-4 grid grid-cols-7 gap-1 pb-1 border-b border-[#E3DDD2] text-center shrink-0">
+      <div className="mx-4 grid grid-cols-7 gap-1 pb-2 border-b border-[#E3DDD2] text-center shrink-0">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
           <span
             key={i}
@@ -580,7 +606,7 @@ export function CalendarView({
         <div
           key={`${viewYear}-${viewMonth}`}
           style={{ transform: monthSwipeX ? `translateX(${monthSwipeX}px)` : undefined }}
-          className={`px-4 pt-1 grid grid-cols-7 grid-rows-6 gap-x-1 gap-y-0.5 flex-1 min-h-0 max-h-[396px] ${
+          className={`px-4 pt-2.5 grid grid-cols-7 grid-rows-6 gap-x-1 gap-y-0.5 flex-1 min-h-0 max-h-[396px] ${
             monthSwiping ? '' : 'transition-transform duration-150 ease-out'
           } ${
             monthDir === 'next'
@@ -677,7 +703,7 @@ export function CalendarView({
       </div>
 
       {/* Fixed spacer reserving room for the collapsed 118px card strictly below row 6 */}
-      <div className="h-[130px] shrink-0" />
+      <div className="h-[124px] shrink-0" />
 
       {/* Backdrop when workout card sheet is expanded */}
       {sheetExpanded && !isDragging && (
@@ -687,7 +713,7 @@ export function CalendarView({
         />
       )}
 
-      {/* Single Fixed-Height Expandable Workout Card (swipe up to expand & scroll) */}
+      {/* Single Fixed-Height Expandable Workout Card (grounded flush to footer) */}
       <div
         onPointerDown={handleSheetPointerDown}
         onPointerMove={handleSheetPointerMove}
@@ -698,7 +724,7 @@ export function CalendarView({
           opacity: isDragging ? 0 : 1,
           pointerEvents: isDragging ? 'none' : 'auto',
         }}
-        className={`absolute left-3 right-3 bottom-2.5 z-30 flex flex-col bg-[#FBF9F4] border border-[#E3DDD2] rounded-[18px] shadow-[0_6px_24px_rgba(23,22,21,0.08)] overflow-hidden ${
+        className={`absolute left-0 right-0 bottom-0 z-30 flex flex-col bg-[#FBF9F4] border-t border-[#E3DDD2] rounded-t-[20px] shadow-[0_-4px_20px_rgba(23,22,21,0.06)] overflow-hidden ${
           sheetDragH === null
             ? 'transition-[height,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]'
             : ''
@@ -722,7 +748,7 @@ export function CalendarView({
         <div
           ref={sheetScrollRef}
           style={{ touchAction: sheetExpanded ? 'pan-y' : 'none' }}
-          className={`flex-1 min-h-0 px-3.5 pb-2.5 ${
+          className={`flex-1 min-h-0 px-4 pb-2.5 ${
             sheetExpanded ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden'
           }`}
         >
@@ -799,7 +825,7 @@ export function CalendarView({
             {canAddMore && (
               <div
                 className={`flex items-center justify-between ${
-                  visibleSelected.length === 0 ? 'min-h-[82px]' : 'py-2.5'
+                  visibleSelected.length === 0 && !sheetExpanded ? 'min-h-[82px]' : 'py-2.5'
                 }`}
               >
                 <span className="font-display text-[15px] font-semibold text-[#171615]">
@@ -813,6 +839,20 @@ export function CalendarView({
                 >
                   <PlusIcon size={17} />
                 </button>
+              </div>
+            )}
+
+            {sheetExpanded && visibleSelected.length === 0 && (
+              <div className="min-h-[240px] flex flex-col items-center justify-center text-center px-6 py-8 gap-2.5">
+                <div className="w-12 h-12 rounded-2xl bg-[#F5F1E9] border border-[#E3DDD2] flex items-center justify-center text-[#8C857B]">
+                  <CalendarTabIcon size={22} />
+                </div>
+                <div className="font-display text-[15.5px] font-semibold text-[#171615]">
+                  No workouts scheduled
+                </div>
+                <div className="text-[13px] text-[#6E685F]">
+                  Nothing planned for {formatShortDate(selectedDate)}
+                </div>
               </div>
             )}
           </div>
