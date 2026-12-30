@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CalendarEntry, EntryExercise, Exercise, Owner, WorkoutSet } from '../types';
-import { parseDateIso } from '../data/seedData';
+import { formatElapsedMinutes, getElapsedMinutes, parseDateIso } from '../data/seedData';
 import { WorkoutIcon } from '../data/icons';
 
 interface RecordsViewProps {
@@ -214,6 +214,7 @@ export function RecordsView({
             <div className="space-y-2">
               {completedEntries.map((entry) => {
                 const count = completedSetCountByEntry.get(entry.id) ?? 0;
+                const durLabel = formatElapsedMinutes(getElapsedMinutes(entry.started_at, entry.finished_at));
                 return (
                   <button
                     key={entry.id}
@@ -234,6 +235,7 @@ export function RecordsView({
                         </div>
                         <div className="text-[12px] text-[#6E685F]">
                           {formatDateShort(entry.date_iso)}
+                          {durLabel ? ` · ${durLabel}` : ''}
                         </div>
                       </div>
                     </div>

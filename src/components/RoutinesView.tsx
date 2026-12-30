@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { Exercise, Owner, TemplateExercise, WorkoutIconKey, WorkoutTemplate } from '../types';
 import { CloseIcon, PlusIcon, WorkoutIcon } from '../data/icons';
 
@@ -9,6 +9,7 @@ interface RoutinesViewProps {
   onStartTemplateToday: (tpl: WorkoutTemplate) => void;
   onFillNext4Weeks: (owner: Owner) => number;
   onAssignWeekdayTemplate: (owner: Owner, weekdayMon0: number, templateId: string | null) => void;
+  onMoveWeekdayTemplate: (owner: Owner, fromWeekday: number, toWeekday: number) => void;
   onCreateTemplate: (input: {
     owner: Owner;
     name: string;
@@ -52,6 +53,7 @@ export function RoutinesView({
   onStartTemplateToday,
   onFillNext4Weeks,
   onAssignWeekdayTemplate,
+  onMoveWeekdayTemplate,
   onCreateTemplate,
   onDeleteTemplate,
   onUpdateTemplateExerciseSets,
@@ -63,6 +65,7 @@ export function RoutinesView({
   const selectOwner = (next: Owner) => {
     if (next === owner) return;
     setOwnerAnim(next === 'her' ? 'next' : 'prev');
+    setFillMsg('');
     setOwner(next);
   };
   const [editingTplId, setEditingTplId] = useState<string | null>(null);
@@ -76,6 +79,92 @@ export function RoutinesView({
   const [newName, setNewName] = useState('');
   const [newSwatch, setNewSwatch] = useState(RISO_SWATCHES[0]);
   const [newIcon, setNewIcon] = useState<WorkoutIconKey>('bolt');
+
+  // Weekly strip drag-and-drop state
+  type WdDrag = {
+    tpl: WorkoutTemplate;
+    fromIdx: number;
+    startX: number;
+    startY: number;
+    x: number;
+    y: number;
+    active: boolean;
+    hoveredIdx: number | null;
+  };
+  const wdRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const wdDragRef = useRef<WdDrag | null>(null);
+  const wdSuppressClickRef = useRef(false);
+  const [wdDrag, setWdDrag] = useState<WdDrag | null>(null);
+  const [wdLandedIdx, setWdLandedIdx] = useState<number | null>(null);
+
+  const startWdDrag = (e: React.PointerEvent, tpl: WorkoutTemplate, fromIdx: number) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const next: WdDrag = {
+      tpl,
+      fromIdx,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      active: false,
+      hoveredIdx: null,
+    };
+    wdDragRef.current = next;
+    setWdDrag(next);
+  };
+
+  const handleWdPointerMove = (e: React.PointerEvent) => {
+    const cur = wdDragRef.current;
+    if (!cur) return;
+    const dist = Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY);
+    if (!cur.active && dist < 6) return;
+
+    let hoveredIdx: number | null = null;
+    wdRefs.current.forEach((el, idx) => {
+      const r = el.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        hoveredIdx = idx;
+      }
+    });
+
+    const updated: WdDrag = { ...cur, active: true, x: e.clientX, y: e.clientY, hoveredIdx };
+    wdDragRef.current = updated;
+    setWdDrag(updated);
+  };
+
+  const handleWdPointerUp = () => {
+    const cur = wdDragRef.current;
+    wdDragRef.current = null;
+    setWdDrag(null);
+    if (!cur) return;
+
+    if (!cur.active) {
+      setPickingWeekday(cur.fromIdx);
+      return;
+    }
+
+    wdSuppressClickRef.current = true;
+    window.setTimeout(() => {
+      wdSuppressClickRef.current = false;
+    }, 180);
+
+    if (cur.hoveredIdx !== null && cur.hoveredIdx !== cur.fromIdx) {
+      onMoveWeekdayTemplate(owner, cur.fromIdx, cur.hoveredIdx);
+      setWdLandedIdx(cur.hoveredIdx);
+      window.setTimeout(() => setWdLandedIdx(null), 220);
+    }
+  };
+
+  const handleWdPointerCancel = () => {
+    wdDragRef.current = null;
+    setWdDrag(null);
+    wdSuppressClickRef.current = true;
+    window.setTimeout(() => {
+      wdSuppressClickRef.current = false;
+    }, 180);
+  };
 
   const editingTpl = useMemo(
     () => (editingTplId ? templates.find((t) => t.id === editingTplId && !t.deleted_at) ?? null : null),
@@ -205,32 +294,67 @@ export function RoutinesView({
             ownerAnim === 'next' ? 'anim-owner-next' : ownerAnim === 'prev' ? 'anim-owner-prev' : ''
           }`}
         >
-        {/* Weekly Auto-Fill Strip (shown for both Me and Her) */}
+        {/* Weekly Auto-Fill Strip (shown for both Me and Her; drag tiles to swap days) */}
         <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-4 space-y-3">
           <div className="grid grid-cols-7 gap-1 text-center">
             {WEEKDAYS.map((wd, idx) => {
               const tpl = weeklyPlan.get(idx);
+              const isDraggingThis = Boolean(wdDrag?.active && wdDrag.fromIdx === idx);
+              const isDropTarget = Boolean(
+                wdDrag?.active && wdDrag.hoveredIdx === idx && wdDrag.fromIdx !== idx,
+              );
+              const justLanded = wdLandedIdx === idx;
               return (
-                <button
+                <div
                   key={idx}
-                  type="button"
-                  onClick={() => setPickingWeekday(idx)}
-                  className="flex flex-col items-center gap-1.5 cursor-pointer"
+                  ref={(el) => {
+                    if (el) wdRefs.current.set(idx, el);
+                    else wdRefs.current.delete(idx);
+                  }}
+                  onClick={() => {
+                    if (wdSuppressClickRef.current || wdDragRef.current?.active) return;
+                    setPickingWeekday(idx);
+                  }}
+                  className="flex flex-col items-center gap-1.5 cursor-pointer select-none"
                 >
                   <span className="font-mono-num text-[11px] font-semibold text-[#6E685F]">
                     {wd}
                   </span>
                   <div
-                    className="w-9 h-9 rounded-[9px] flex items-center justify-center"
-                    style={
-                      tpl
-                        ? { backgroundColor: tpl.color_hex, color: '#FBF9F4' }
-                        : { backgroundColor: '#F5F1E9', border: '1.5px dashed #D5CEC2', color: 'transparent' }
-                    }
+                    className={`w-10 h-10 rounded-[10px] flex items-center justify-center transition-colors ${
+                      isDropTarget ? 'bg-[#EAE4D9] ring-[1.5px] ring-[#171615]' : ''
+                    }`}
                   >
-                    {tpl ? <WorkoutIcon icon={tpl.icon} size={17} /> : null}
+                    {tpl ? (
+                      <div
+                        onPointerDown={(e) => startWdDrag(e, tpl, idx)}
+                        onPointerMove={handleWdPointerMove}
+                        onPointerUp={handleWdPointerUp}
+                        onPointerCancel={handleWdPointerCancel}
+                        className={`w-9 h-9 rounded-[9px] flex items-center justify-center cursor-grab active:cursor-grabbing ${
+                          justLanded ? 'anim-stamp-land' : ''
+                        }`}
+                        style={{
+                          backgroundColor: tpl.color_hex,
+                          color: '#FBF9F4',
+                          opacity: isDraggingThis ? 0.25 : 1,
+                          touchAction: 'none',
+                        }}
+                      >
+                        <WorkoutIcon icon={tpl.icon} size={17} />
+                      </div>
+                    ) : (
+                      <div
+                        className="w-9 h-9 rounded-[9px] flex items-center justify-center"
+                        style={{
+                          backgroundColor: isDropTarget ? '#EAE4D9' : '#F5F1E9',
+                          border: isDropTarget ? '1.5px solid transparent' : '1.5px dashed #D5CEC2',
+                          color: 'transparent',
+                        }}
+                      />
+                    )}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -591,6 +715,20 @@ export function RoutinesView({
               )}
             </div>
           </div>
+        </div>
+      )}
+      {/* Floating drag ghost for weekly strip (outside animated wrapper) */}
+      {wdDrag?.active && (
+        <div
+          className="drag-ghost w-9 h-9 rounded-[9px] flex items-center justify-center"
+          style={{
+            left: wdDrag.x,
+            top: wdDrag.y,
+            backgroundColor: wdDrag.tpl.color_hex,
+            color: '#FBF9F4',
+          }}
+        >
+          <WorkoutIcon icon={wdDrag.tpl.icon} size={17} />
         </div>
       )}
     </div>

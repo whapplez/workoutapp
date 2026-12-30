@@ -20,13 +20,16 @@ export async function performInitialBootstrap(): Promise<WorkoutSnapshot> {
   return loadLocalSnapshot();
 }
 
+let inFlightSync: Promise<WorkoutSnapshot> | null = null;
+let pendingResync = false;
+
 /**
- * Clock-skew-proof delta sync:
+ * Clock-skew-proof delta sync (serialized with coalesced trailing resync):
  * - Pushes ONLY explicitly dirty local rows (tracked in IndexedDB `dirty` table).
  * - Pulls rows whose server-assigned `synced_at > last_sync_ms`.
  * - Clears only the pushed dirty rows that weren't edited again mid-flight.
  */
-export async function pushAndPullSync(): Promise<WorkoutSnapshot> {
+async function _runSyncOnce(): Promise<WorkoutSnapshot> {
   const lastSync = await getMeta<number>('last_sync_ms', 0);
   const dirtyRows = await loadDirtyRows();
   const current = await loadLocalSnapshot();
@@ -58,4 +61,23 @@ export async function pushAndPullSync(): Promise<WorkoutSnapshot> {
   await applySnapshotLWW(resp);
   await setMeta('last_sync_ms', resp.server_time);
   return loadLocalSnapshot();
+}
+
+export function pushAndPullSync(): Promise<WorkoutSnapshot> {
+  if (inFlightSync) {
+    pendingResync = true;
+    return inFlightSync;
+  }
+  const run = (async (): Promise<WorkoutSnapshot> => {
+    let latest: WorkoutSnapshot;
+    do {
+      pendingResync = false;
+      latest = await _runSyncOnce();
+    } while (pendingResync);
+    return latest;
+  })();
+  inFlightSync = run.finally(() => {
+    inFlightSync = null;
+  });
+  return inFlightSync;
 }

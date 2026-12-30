@@ -107,6 +107,13 @@ body,
   z-index: 60;
   transform: translate(-50%, -50%) scale(1.12) rotate(-2deg);
   box-shadow: 0 14px 28px rgba(23, 22, 20, 0.22);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, box-shadow 160ms ease;
+}
+
+.drag-ghost-trash {
+  transform: translate(-50%, -50%) scale(0.8) rotate(10deg);
+  opacity: 0.88;
+  box-shadow: 0 8px 20px rgba(200, 62, 43, 0.36);
 }
 
 input[type='number']::-webkit-inner-spin-button,
@@ -118,22 +125,22 @@ input[type='number']::-webkit-outer-spin-button {
 /* ── Subtle iOS-native screen & sheet transitions (GPU transform/opacity) ── */
 @keyframes tabEnter {
   from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes pushEnter {
   from { opacity: 0; transform: translateX(26px); }
-  to   { opacity: 1; transform: translateX(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes monthNext {
   from { opacity: 0; transform: translateX(14px); }
-  to   { opacity: 1; transform: translateX(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes monthPrev {
   from { opacity: 0; transform: translateX(-14px); }
-  to   { opacity: 1; transform: translateX(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes backdropIn {
@@ -143,7 +150,7 @@ input[type='number']::-webkit-outer-spin-button {
 
 @keyframes sheetUp {
   from { opacity: 0; transform: translateY(28px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: none; }
 }
 
 @keyframes ownerNext {
@@ -197,6 +204,26 @@ input[type='number']::-webkit-outer-spin-button {
   animation: cardSwap 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes trashGulp {
+  0%   { transform: scale(1.15); }
+  45%  { transform: scale(0.86); }
+  100% { transform: scale(1); }
+}
+
+@keyframes stampLand {
+  0%   { transform: scale(1.16); }
+  65%  { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+.trash-gulp {
+  animation: trashGulp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-stamp-land {
+  animation: stampLand 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-tab-enter,
   .anim-push-enter,
@@ -206,7 +233,9 @@ input[type='number']::-webkit-outer-spin-button {
   .anim-sheet-up,
   .anim-owner-next,
   .anim-owner-prev,
-  .anim-card-swap {
+  .anim-card-swap,
+  .trash-gulp,
+  .anim-stamp-land {
     animation: none !important;
   }
 }

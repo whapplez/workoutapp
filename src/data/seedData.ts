@@ -39,6 +39,19 @@ export function isoWeekdayMon0(iso: string): number {
   return d === 0 ? 6 : d - 1;
 }
 
+export function getElapsedMinutes(startedAt: number | null, finishedAt: number | null): number | null {
+  if (startedAt == null || finishedAt == null || finishedAt <= startedAt) return null;
+  return Math.max(1, Math.round((finishedAt - startedAt) / 60000));
+}
+
+export function formatElapsedMinutes(minutes: number | null): string | null {
+  if (minutes == null || minutes <= 0) return null;
+  if (minutes < 60) return `${minutes}m`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
 const RAW_EXERCISES: Array<[string, string, string, SetMode, string]> = [
   ['Backward Treadmill Walk (Flat)', 'Legs', 'rehab', 'duration', '3-4 min slow backward walk on a flat treadmill (1.0-1.5 mph or unpowered belt). Fallback: 2 min easy walk + 2x30s wall sit.'],
   ['Shoulder Stiffness & Ankle Circuit', 'Shoulders', 'mobility', 'reps', '2 rounds: Thoracic Open-Books (8/side) + Strict Cross-Body Stretch (30s/side, keep blade pinned back) + Band Ext. Rotation 0 deg (12/side) + Single-Leg Balance w/ Reach (8/side).'],

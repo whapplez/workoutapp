@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CalendarEntry, EntryExercise, Exercise, WorkoutSet } from '../types';
+import { formatElapsedMinutes, getElapsedMinutes } from '../data/seedData';
 import {
   CheckIcon,
   ChevronLeft,
@@ -20,6 +21,7 @@ interface LiveLoggerViewProps {
   allEntryExercises: EntryExercise[];
   onBack: () => void;
   onFinish: (entry: CalendarEntry) => void;
+  onUpdateDuration: (entry: CalendarEntry, minutes: number) => void;
   onUpdateSet: (set: WorkoutSet, patch: Partial<WorkoutSet>) => void;
   onAddSet: (entryExercise: EntryExercise, lastSet?: WorkoutSet) => void;
   onDeleteSet: (set: WorkoutSet) => void;
@@ -130,6 +132,7 @@ export function LiveLoggerView({
   allEntryExercises,
   onBack,
   onFinish,
+  onUpdateDuration,
   onUpdateSet,
   onAddSet,
   onDeleteSet,
@@ -144,6 +147,10 @@ export function LiveLoggerView({
   const [search, setSearch] = useState('');
   const [customName, setCustomName] = useState('');
   const [customGroup, setCustomGroup] = useState('Legs');
+  const [editingDuration, setEditingDuration] = useState(false);
+  const [durationDraft, setDurationDraft] = useState('');
+  const durMins = getElapsedMinutes(entry.started_at, entry.finished_at);
+  const durLabel = formatElapsedMinutes(durMins);
 
   const activeEntryExercises = useMemo(
     () =>
@@ -240,12 +247,59 @@ export function LiveLoggerView({
           onClick={() => onFinish(entry)}
           className="relative z-10 h-8 px-4 rounded-full bg-[#C83E2B] text-[#FBF9F4] text-[13px] font-semibold cursor-pointer shrink-0"
         >
-          Finish
+          {entry.status === 'done' ? 'Done' : 'Finish'}
         </button>
       </header>
 
       {/* Borderless Hairline Exercise Sections directly on cream paper */}
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-24 safe-bottom">
+        {entry.status === 'done' && (
+          <div className="pt-3 pb-2.5 border-b border-[#E3DDD2] flex items-center justify-between gap-3">
+            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E685F]">
+              Duration
+            </span>
+            {!editingDuration ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDurationDraft(durMins != null ? String(durMins) : '');
+                  setEditingDuration(true);
+                }}
+                className="font-mono-num text-[12.5px] font-semibold px-3 py-1 rounded-full bg-[#EAE4D9] text-[#171615] cursor-pointer"
+              >
+                {durLabel ?? 'Set time'}
+              </button>
+            ) : (
+              <form
+                className="flex items-center gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const val = parseInt(durationDraft, 10);
+                  if (!Number.isNaN(val) && val > 0) {
+                    onUpdateDuration(entry, val);
+                  }
+                  setEditingDuration(false);
+                }}
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={durationDraft}
+                  onChange={(e) => setDurationDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="min"
+                  className="w-14 h-7 px-2 rounded-lg bg-white border border-[#D8D1C4] font-mono-num text-[12.5px] text-[#171615] text-center outline-none focus:border-[#171615]"
+                />
+                <span className="text-[12px] text-[#8C857B]">min</span>
+                <button
+                  type="submit"
+                  className="h-7 px-3 rounded-full bg-[#171615] text-[#FBF9F4] text-[12px] font-semibold cursor-pointer"
+                >
+                  Save
+                </button>
+              </form>
+            )}
+          </div>
+        )}
         {activeEntryExercises.map((ee, eeIdx) => {
           const exDef = ee.exercise_id ? exerciseById.get(ee.exercise_id) : undefined;
           const isDuration = exDef?.set_mode === 'duration';

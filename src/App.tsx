@@ -8,6 +8,7 @@ import type {
   OwnerView,
   SyncStatus,
   TemplateExercise,
+  WorkoutIconKey,
   WorkoutSet,
   WorkoutSnapshot,
   WorkoutTemplate,
@@ -356,6 +357,18 @@ export default function App() {
     await putCalendarEntry(restored);
   };
 
+  const handleUpdateEntryDuration = async (entry: CalendarEntry, minutes: number) => {
+    const clamped = Math.max(1, Math.min(1440, Math.round(minutes)));
+    const now = Date.now();
+    const baseStart = entry.started_at ?? (entry.finished_at ? entry.finished_at - clamped * 60000 : now - clamped * 60000);
+    await putCalendarEntry({
+      ...entry,
+      started_at: baseStart,
+      finished_at: baseStart + clamped * 60000,
+      updated_at: now,
+    });
+  };
+
   const handleScheduleTemplate = async (dateIso: string, tpl: WorkoutTemplate) => {
     const now = Date.now();
     const entry: CalendarEntry = {
@@ -376,6 +389,72 @@ export default function App() {
     };
     await putCalendarEntry(entry);
     await ensureEntryPopulated(entry);
+  };
+
+  const handleScheduleCustomEntry = async (input: {
+    dateIso: string;
+    owner: Owner;
+    title: string;
+    icon: WorkoutIconKey;
+    color_hex: string;
+    tint_hex: string;
+    startNow?: boolean;
+  }) => {
+    const now = Date.now();
+    const entry: CalendarEntry = {
+      id: uid(),
+      owner: input.owner,
+      date_iso: input.dateIso,
+      template_id: null,
+      title: input.title,
+      icon: input.icon,
+      color_hex: input.color_hex,
+      tint_hex: input.tint_hex,
+      status: input.startNow ? 'active' : 'planned',
+      started_at: input.startNow ? now : null,
+      finished_at: null,
+      notes: null,
+      updated_at: now,
+      deleted_at: null,
+    };
+    await putCalendarEntry(entry);
+    if (input.startNow) {
+      setActiveEntryId(entry.id);
+    }
+  };
+
+  const handleMoveWeekdayTemplate = async (
+    targetOwner: Owner,
+    fromWeekday: number,
+    toWeekday: number,
+  ) => {
+    if (fromWeekday === toWeekday) return;
+    const now = Date.now();
+    const fromTpl = snapshot.templates.find(
+      (t) => !t.deleted_at && t.owner === targetOwner && t.default_weekday === fromWeekday,
+    );
+    if (!fromTpl) return;
+    const toTpl = snapshot.templates.find(
+      (t) => !t.deleted_at && t.owner === targetOwner && t.default_weekday === toWeekday,
+    );
+    const updates: WorkoutTemplate[] = [
+      { ...fromTpl, default_weekday: toWeekday, updated_at: now },
+    ];
+    if (toTpl) {
+      updates.push({ ...toTpl, default_weekday: fromWeekday, updated_at: now });
+    }
+    setSnapshot((prev) => {
+      const ids = new Set(updates.map((u) => u.id));
+      return {
+        ...prev,
+        templates: [...prev.templates.filter((t) => !ids.has(t.id)), ...updates],
+      };
+    });
+    if (isAuthed) {
+      await localDb.templates.bulkPut(updates);
+      await markManyDirty('templates', updates);
+      scheduleSync();
+    }
   };
 
   const handleStartTemplateToday = async (tpl: WorkoutTemplate) => {
@@ -587,13 +666,14 @@ export default function App() {
             await putCalendarEntry({
               ...e,
               status: 'done',
-              finished_at: Date.now(),
+              finished_at: e.finished_at ?? Date.now(),
               updated_at: Date.now(),
             });
             setActiveEntryId(null);
             setSelectedDate(e.date_iso);
             setTab('calendar');
           }}
+          onUpdateDuration={handleUpdateEntryDuration}
           onUpdateSet={(s, patch) =>
             putSet({ ...s, ...patch, updated_at: Date.now() })
           }
@@ -717,6 +797,7 @@ export default function App() {
                 entries={snapshot.calendar_entries}
                 templates={snapshot.templates}
                 templateExercises={snapshot.template_exercises}
+                entryExercises={snapshot.entry_exercises}
                 exercises={snapshot.exercises}
                 ownerView={ownerView}
                 onOwnerViewChange={setOwnerView}
@@ -728,6 +809,8 @@ export default function App() {
                 onUndoDelete={handleUndoDelete}
                 hasUndo={Boolean(undoEntry)}
                 onScheduleTemplate={handleScheduleTemplate}
+                onScheduleCustomEntry={handleScheduleCustomEntry}
+                onUpdateDuration={handleUpdateEntryDuration}
                 accountSlot={accountButton}
               />
             ) : tab === 'routines' ? (
@@ -738,6 +821,7 @@ export default function App() {
                 onStartTemplateToday={handleStartTemplateToday}
                 onFillNext4Weeks={handleFillNext4Weeks}
                 onAssignWeekdayTemplate={handleAssignWeekdayTemplate}
+                onMoveWeekdayTemplate={handleMoveWeekdayTemplate}
                 onCreateTemplate={({ owner, name, icon, color_hex, tint_hex }) => {
                   const maxSort = snapshot.templates.reduce((m, t) => Math.max(m, t.sort_order), 0);
                   const tpl: WorkoutTemplate = {

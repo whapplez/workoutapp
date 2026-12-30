@@ -183,3 +183,106 @@ export function CloseIcon({ size = 18 }: IconProps) {
     </svg>
   );
 }
+
+/**
+ * Hand-carved Chinese stone chop seal (白文印章 / baiwen negative-space stamp).
+ * Designed to blend cleanly onto Xuan/cream paper via `mix-blend-multiply` with
+ * chiseled edges, broken carved inner groove, and dry cinnabar-paste flecks.
+ */
+const SEAL_OUTER_PATHS = [
+  'M2.6 3.2 L8.4 2.4 L14.8 2.8 L21.2 2.3 L28.9 2.9 L29.7 9.6 L29.2 15.9 L29.8 23.1 L28.8 29.3 L22.1 29.6 L15.4 29.1 L8.2 29.7 L2.8 29.1 L2.3 22.8 L2.9 15.2 L2.2 8.9 Z',
+  'M3.0 2.5 L10.2 2.9 L17.6 2.2 L26.4 2.8 L29.4 3.4 L29.2 11.4 L29.8 18.7 L29.1 27.6 L28.2 29.5 L19.6 29.2 L12.1 29.8 L4.1 29.3 L2.4 28.4 L2.8 20.1 L2.1 12.6 L2.7 5.2 Z',
+  'M2.3 3.6 L7.8 2.5 L15.9 2.3 L23.4 2.9 L29.2 2.5 L29.8 8.3 L29.1 16.4 L29.5 24.8 L28.6 29.4 L20.9 29.7 L13.6 29.1 L5.3 29.6 L2.5 28.7 L2.2 21.4 L2.8 13.7 L2.4 7.1 Z',
+];
+
+const SEAL_INNER_DASH = [
+  '19 3 16 2.5 21 3 14 2.5',
+  '15 2.5 22 3 13 2.5 18 3',
+  '22 2.8 12 2.5 19 3.2 15 2.4',
+];
+
+export function ChineseSealBg({
+  color,
+  paperColor = '#F5F1E9',
+  variant = 0,
+}: {
+  color: string;
+  paperColor?: string;
+  variant?: number;
+}) {
+  const v = ((variant % 3) + 3) % 3;
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      className="absolute inset-0 w-full h-full pointer-events-none select-none"
+    >
+      {/* Hand-chiseled stone body */}
+      <path d={SEAL_OUTER_PATHS[v]} fill={color} />
+      {/* Carved inner border groove with organic dry-ink breaks */}
+      <rect
+        x="4.5"
+        y="4.5"
+        width="23"
+        height="23"
+        rx="1.6"
+        fill="none"
+        stroke={paperColor}
+        strokeWidth="1.15"
+        strokeOpacity="0.88"
+        strokeDasharray={SEAL_INNER_DASH[v]}
+      />
+      {/* Dry-ink paste crevices & stone-chip nicks */}
+      <g fill={paperColor} opacity="0.72">
+        <ellipse cx={v === 1 ? '6.2' : '4.1'} cy="3.1" rx="0.95" ry="0.48" />
+        <ellipse cx="27.8" cy={v === 2 ? '5.6' : '4.2'} rx="0.52" ry="0.95" />
+        <ellipse cx="29.0" cy="24.2" rx="0.6" ry="1.05" />
+        <ellipse cx={v === 0 ? '9.8' : '11.4'} cy="29.1" rx="1.1" ry="0.48" />
+        <ellipse cx="2.9" cy={v === 1 ? '18.2' : '16.5'} rx="0.48" ry="0.9" />
+        <circle cx={v === 2 ? '24.6' : '25.2'} cy="26.1" r="0.58" />
+        <circle cx="7.4" cy="6.9" r="0.5" />
+      </g>
+    </svg>
+  );
+}
+
+export function ChineseSealSplitBg({
+  color,
+  side,
+  paperColor = '#F5F1E9',
+}: {
+  color: string;
+  side: 'left' | 'right';
+  paperColor?: string;
+}) {
+  const outer =
+    side === 'left'
+      ? 'M1.6 3.0 L7.8 2.4 L14.6 2.8 L14.9 10.6 L14.4 20.8 L14.8 29.2 L8.1 29.6 L2.0 29.0 L1.4 21.6 L1.9 13.1 Z'
+      : 'M1.3 2.8 L8.4 2.3 L14.5 3.1 L14.9 10.2 L14.3 19.6 L14.7 28.9 L8.2 29.6 L1.4 29.2 L1.7 20.4 L1.2 11.4 Z';
+  return (
+    <svg
+      viewBox="0 0 16 32"
+      aria-hidden="true"
+      className="absolute inset-0 w-full h-full pointer-events-none select-none"
+    >
+      <path d={outer} fill={color} />
+      <rect
+        x={side === 'left' ? '3.1' : '2.6'}
+        y="4.4"
+        width="10.2"
+        height="23.2"
+        rx="1.1"
+        fill="none"
+        stroke={paperColor}
+        strokeWidth="1.0"
+        strokeOpacity="0.86"
+        strokeDasharray="13 2.6 15 2.4"
+      />
+      <g fill={paperColor} opacity="0.68">
+        <ellipse cx={side === 'left' ? '2.4' : '13.6'} cy="5.2" rx="0.45" ry="0.9" />
+        <ellipse cx="8.4" cy="29.0" rx="0.9" ry="0.45" />
+        <circle cx={side === 'left' ? '12.6' : '3.8'} cy="6.8" r="0.45" />
+      </g>
+    </svg>
+  );
+}
