@@ -106,12 +106,32 @@ function DraftInput({
   );
 }
 
-function exerciseDiagramPath(name: string): string {
-  const slug = name
+const AVAILABLE_DIAGRAMS = new Set(['atg-split-squat']);
+
+const GROUP_ORDER = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Legs',
+  'Glutes',
+  'Hamstrings',
+  'Calves',
+  'Biceps',
+  'Triceps',
+  'Forearms',
+  'Core',
+  'Power',
+];
+
+function exerciseDiagramSlug(name: string): string {
+  return name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  return `/diagrams/${slug}.jpg`;
+}
+
+function exerciseDiagramPath(name: string): string {
+  return `/diagrams/${exerciseDiagramSlug(name)}.jpg`;
 }
 
 function formatPrev(prev: WorkoutSet | null, isDuration: boolean): string {
@@ -145,6 +165,7 @@ export function LiveLoggerView({
   const [diagramMissing, setDiagramMissing] = useState(false);
   const [pickerMode, setPickerMode] = useState<{ kind: 'add' } | { kind: 'swap'; target: EntryExercise } | null>(null);
   const [search, setSearch] = useState('');
+  const [muscleFilter, setMuscleFilter] = useState('All');
   const [customName, setCustomName] = useState('');
   const [customGroup, setCustomGroup] = useState('Legs');
   const [editingDuration, setEditingDuration] = useState(false);
@@ -191,14 +212,26 @@ export function LiveLoggerView({
     return map;
   }, [calendarEntries, allSets, allEntryExercises, entry.id, entry.owner]);
 
+  const muscleGroups = useMemo(() => {
+    const seen = new Set<string>();
+    exercises.forEach((e) => {
+      if (!e.deleted_at && e.muscle_group) seen.add(e.muscle_group);
+    });
+    const ordered = GROUP_ORDER.filter((g) => seen.has(g));
+    const extras = [...seen].filter((g) => !GROUP_ORDER.includes(g)).sort();
+    return ['All', ...ordered, ...extras];
+  }, [exercises]);
+
   const pickerExercises = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = exercises.filter(
       (e) =>
         !e.deleted_at &&
+        (muscleFilter === 'All' || e.muscle_group === muscleFilter) &&
         (!q ||
           e.name.toLowerCase().includes(q) ||
-          e.muscle_group.toLowerCase().includes(q)),
+          e.muscle_group.toLowerCase().includes(q) ||
+          (e.description ?? '').toLowerCase().includes(q)),
     );
     if (pickerMode?.kind === 'swap') {
       const targetGroup = pickerMode.target.muscle_group;
@@ -210,19 +243,13 @@ export function LiveLoggerView({
       });
     }
     return [...list].sort((a, b) => a.muscle_group.localeCompare(b.muscle_group) || a.name.localeCompare(b.name));
-  }, [exercises, search, pickerMode]);
+  }, [exercises, search, muscleFilter, pickerMode]);
 
   return (
     <div className="flex flex-col flex-1 min-h-0 bg-[#F5F1E9]">
-      {/* Sticky Minimal Top Bar with whisper of Fuchun Mountains + Cinnabar Finish chop-pill */}
-      <header className="safe-top shrink-0 z-20 px-4 py-3 bg-[#F5F1E9] border-b border-[#E3DDD2] flex items-center justify-between gap-2 relative overflow-hidden">
-        <img
-          src="/art/fuchun-header.jpg"
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.28] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none"
-        />
-        <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+      {/* Sticky Minimal Top Bar sitting cleanly below Dynamic Island */}
+      <header className="safe-top shrink-0 z-20 px-4 pb-3 bg-[#F5F1E9] border-b border-[#E3DDD2] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
@@ -245,7 +272,7 @@ export function LiveLoggerView({
         <button
           type="button"
           onClick={() => onFinish(entry)}
-          className="relative z-10 h-8 px-4 rounded-full bg-[#C83E2B] text-[#FBF9F4] text-[13px] font-semibold cursor-pointer shrink-0"
+          className="h-8 px-4 rounded-full bg-[#C83E2B] text-[#FBF9F4] text-[13px] font-semibold cursor-pointer shrink-0"
         >
           {entry.status === 'done' ? 'Done' : 'Finish'}
         </button>
@@ -497,6 +524,7 @@ export function LiveLoggerView({
           type="button"
           onClick={() => {
             setSearch('');
+            setMuscleFilter('All');
             setPickerMode({ kind: 'add' });
           }}
           className="mt-7 w-full h-11 rounded-xl border-[1.5px] border-dashed border-[#C7C0B4] text-[13.5px] font-semibold text-[#6E685F] hover:text-[#171615] flex items-center justify-center gap-1.5 cursor-pointer"
@@ -532,12 +560,12 @@ export function LiveLoggerView({
                 <CloseIcon size={15} />
               </button>
             </div>
-            {!diagramMissing && (
-              <div className="rounded-xl border border-[#E3DDD2] bg-[#FBF9F4] overflow-hidden">
+            {AVAILABLE_DIAGRAMS.has(exerciseDiagramSlug(infoExercise.name)) && !diagramMissing && (
+              <div className="rounded-xl border border-[#E3DDD2] bg-[#FBF9F4] overflow-hidden aspect-[4/3]">
                 <img
                   src={exerciseDiagramPath(infoExercise.name)}
                   alt={`${infoExercise.name} form diagram`}
-                  className="w-full h-auto block mix-blend-multiply"
+                  className="w-full h-full object-contain block mix-blend-multiply"
                   onError={() => setDiagramMissing(true)}
                 />
               </div>
@@ -577,8 +605,31 @@ export function LiveLoggerView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search exercises…"
-              className="h-10 px-3 rounded-xl bg-white border border-[#E3DDD2] text-[14px] outline-none focus:border-[#171615]"
+              className="h-10 px-3 rounded-xl bg-white border border-[#E3DDD2] text-[14px] outline-none focus:border-[#171615] shrink-0"
             />
+
+            <div
+              data-no-tab-swipe="true"
+              className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0"
+            >
+              {muscleGroups.map((grp) => {
+                const active = muscleFilter === grp;
+                return (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => setMuscleFilter(grp)}
+                    className={`px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#171615] text-[#FBF9F4]'
+                        : 'bg-[#EAE4D9] text-[#5E5B55]'
+                    }`}
+                  >
+                    {grp}
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="flex-1 overflow-y-auto divide-y divide-[#E3DDD2]">
               {pickerExercises.map((ex) => (

@@ -26,6 +26,21 @@ interface RoutinesViewProps {
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+const GROUP_ORDER = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Legs',
+  'Glutes',
+  'Hamstrings',
+  'Calves',
+  'Biceps',
+  'Triceps',
+  'Forearms',
+  'Core',
+  'Power',
+];
+
 const RISO_SWATCHES = [
   { color: '#C83E2B', tint: '#F7E3DF' }, // Cinnabar Vermilion
   { color: '#245B7A', tint: '#DFECF2' }, // Azurite Blue
@@ -73,6 +88,7 @@ export function RoutinesView({
   const [pickingWeekday, setPickingWeekday] = useState<number | null>(null);
   const [fillMsg, setFillMsg] = useState('');
   const [search, setSearch] = useState('');
+  const [muscleFilter, setMuscleFilter] = useState('All');
 
   // New routine sheet state
   const [creating, setCreating] = useState(false);
@@ -231,6 +247,7 @@ export function RoutinesView({
     setCreating(false);
     setNewName('');
     setSearch('');
+    setMuscleFilter('All');
     setConfirmDelete(false);
     setEditingTplId(created.id);
   };
@@ -242,12 +259,31 @@ export function RoutinesView({
       .sort((a, b) => a.order_index - b.order_index);
   }, [editingTpl, templateExercises]);
 
+  const muscleGroups = useMemo(() => {
+    const seen = new Set<string>();
+    exercises.forEach((e) => {
+      if (!e.deleted_at && e.muscle_group) seen.add(e.muscle_group);
+    });
+    const ordered = GROUP_ORDER.filter((g) => seen.has(g));
+    const extras = [...seen].filter((g) => !GROUP_ORDER.includes(g)).sort();
+    return ['All', ...ordered, ...extras];
+  }, [exercises]);
+
   const filteredExercises = useMemo(() => {
     const q = search.trim().toLowerCase();
     return exercises
-      .filter((e) => !e.deleted_at && (!q || e.name.toLowerCase().includes(q) || e.muscle_group.toLowerCase().includes(q)))
-      .slice(0, 20);
-  }, [exercises, search]);
+      .filter(
+        (e) =>
+          !e.deleted_at &&
+          (muscleFilter === 'All' || e.muscle_group === muscleFilter) &&
+          (!q ||
+            e.name.toLowerCase().includes(q) ||
+            e.muscle_group.toLowerCase().includes(q) ||
+            (e.description ?? '').toLowerCase().includes(q)),
+      )
+      .sort((a, b) => a.muscle_group.localeCompare(b.muscle_group) || a.name.localeCompare(b.name))
+      .slice(0, 40);
+  }, [exercises, search, muscleFilter]);
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
@@ -295,7 +331,10 @@ export function RoutinesView({
           }`}
         >
         {/* Weekly Auto-Fill Strip (shown for both Me and Her; drag tiles to swap days) */}
-        <div className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-4 space-y-3">
+        <div
+          data-no-tab-swipe="true"
+          className="bg-[#FBF9F4] border border-[#E3DDD2] rounded-[14px] p-4 space-y-3"
+        >
           <div className="grid grid-cols-7 gap-1 text-center">
             {WEEKDAYS.map((wd, idx) => {
               const tpl = weeklyPlan.get(idx);
@@ -383,6 +422,7 @@ export function RoutinesView({
                   type="button"
                   onClick={() => {
                     setSearch('');
+                    setMuscleFilter('All');
                     setConfirmDelete(false);
                     setEditingTplId(tpl.id);
                   }}
@@ -652,15 +692,37 @@ export function RoutinesView({
                 );
               })}
 
-              <div className="pt-4 space-y-2">
+              <div className="pt-4 space-y-2.5">
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Add exercise…"
-                  className="w-full h-10 px-3 rounded-xl bg-white border border-[#E3DDD2] text-[13.5px] outline-none"
+                  className="w-full h-10 px-3 rounded-xl bg-white border border-[#E3DDD2] text-[13.5px] outline-none focus:border-[#171615]"
                 />
-                {search.trim().length > 0 && (
+                <div
+                  data-no-tab-swipe="true"
+                  className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+                >
+                  {muscleGroups.map((grp) => {
+                    const active = muscleFilter === grp;
+                    return (
+                      <button
+                        key={grp}
+                        type="button"
+                        onClick={() => setMuscleFilter(grp)}
+                        className={`px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#171615] text-[#FBF9F4]'
+                            : 'bg-[#EAE4D9] text-[#5E5B55]'
+                        }`}
+                      >
+                        {grp}
+                      </button>
+                    );
+                  })}
+                </div>
+                {(search.trim().length > 0 || muscleFilter !== 'All') && (
                   <div className="divide-y divide-[#E3DDD2]">
                     {filteredExercises.map((ex) => (
                       <button
@@ -672,7 +734,10 @@ export function RoutinesView({
                         }}
                         className="w-full py-2.5 flex items-center justify-between text-left cursor-pointer"
                       >
-                        <span className="text-[13.5px] text-[#171615]">{ex.name}</span>
+                        <div className="min-w-0">
+                          <span className="text-[13.5px] font-medium text-[#171615]">{ex.name}</span>
+                          <span className="ml-2 text-[11px] text-[#8C857B]">{ex.muscle_group}</span>
+                        </div>
                         <PlusIcon size={14} />
                       </button>
                     ))}

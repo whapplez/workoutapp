@@ -7,7 +7,7 @@ export function DemoBanner() {
 
   return (
     <>
-      <div className="safe-top px-4 pt-2 pb-2 bg-[#F5F1E9]/90 border-b border-[#E3DDD2] flex items-center justify-between gap-2 relative z-20">
+      <div className="safe-top px-4 pb-2 bg-[#F5F1E9]/90 border-b border-[#E3DDD2] flex items-center justify-between gap-2 relative z-20">
         <div className="flex items-center gap-2 min-w-0">
           <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#EAE4D9] text-[#171615] shrink-0">
             Demo

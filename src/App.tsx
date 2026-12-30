@@ -43,6 +43,43 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<WorkoutSnapshot>(() => buildDemoSnapshot());
 
   const [tab, setTab] = useState<'calendar' | 'routines' | 'records'>('calendar');
+  const [tabDir, setTabDir] = useState<'next' | 'prev' | null>(null);
+  const TAB_ORDER: Array<'calendar' | 'routines' | 'records'> = ['calendar', 'routines', 'records'];
+  const switchTab = (next: 'calendar' | 'routines' | 'records') => {
+    if (next === tab) return;
+    setTabDir(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 'next' : 'prev');
+    setTab(next);
+  };
+  const tabSwipeRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null);
+  const handleTabSwipeStart = (e: React.PointerEvent) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const target = e.target as HTMLElement;
+    if (
+      target.closest('[data-no-tab-swipe]') ||
+      target.closest('input, select, textarea') ||
+      target.closest('.fixed.inset-0')
+    ) {
+      return;
+    }
+    tabSwipeRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
+  };
+  const handleTabSwipeEnd = (e: React.PointerEvent) => {
+    const start = tabSwipeRef.current;
+    tabSwipeRef.current = null;
+    if (!start || start.pointerId !== e.pointerId) return;
+    const dx = e.clientX - start.startX;
+    const dy = e.clientY - start.startY;
+    if (Math.abs(dx) < 54 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const idx = TAB_ORDER.indexOf(tab);
+    if (dx < 0 && idx < TAB_ORDER.length - 1) {
+      switchTab(TAB_ORDER[idx + 1]);
+    } else if (dx > 0 && idx > 0) {
+      switchTab(TAB_ORDER[idx - 1]);
+    }
+  };
+  const handleTabSwipeCancel = () => {
+    tabSwipeRef.current = null;
+  };
   const [ownerView, setOwnerView] = useState<OwnerView>('me');
   const [selectedDate, setSelectedDate] = useState(() => toDateIso(new Date()));
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
@@ -786,11 +823,16 @@ export default function App() {
         <>
           <div
             key={tab}
-            className={
+            onPointerDown={handleTabSwipeStart}
+            onPointerUp={handleTabSwipeEnd}
+            onPointerCancel={handleTabSwipeCancel}
+            className={`${
+              tabDir === 'next' ? 'anim-tab-next' : tabDir === 'prev' ? 'anim-tab-prev' : 'anim-tab-enter'
+            } ${
               tab === 'calendar' || !isAuthed
-                ? 'anim-tab-enter flex flex-col flex-1 min-h-0 overflow-hidden'
-                : 'anim-tab-enter safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
-            }
+                ? 'flex flex-col flex-1 min-h-0 overflow-hidden'
+                : 'safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
+            }`}
           >
             {tab === 'calendar' ? (
               <CalendarView
@@ -886,10 +928,15 @@ export default function App() {
           </div>
 
           {/* Minimal 3-Tab Bottom Bar */}
-          <nav className="safe-bottom border-t border-[#E3DDD2] bg-[#F5F1E9] px-6 pt-2.5 pb-2 flex justify-around shrink-0 relative z-20">
+          <nav
+            onPointerDown={handleTabSwipeStart}
+            onPointerUp={handleTabSwipeEnd}
+            onPointerCancel={handleTabSwipeCancel}
+            className="safe-bottom border-t border-[#E3DDD2] bg-[#F5F1E9] px-6 pt-2.5 pb-2 flex justify-around shrink-0 relative z-20"
+          >
             <button
               type="button"
-              onClick={() => setTab('calendar')}
+              onClick={() => switchTab('calendar')}
               className={`flex flex-col items-center gap-0.5 cursor-pointer ${
                 tab === 'calendar' ? 'text-[#171615]' : 'text-[#8C857B]'
               }`}
@@ -899,7 +946,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setTab('routines')}
+              onClick={() => switchTab('routines')}
               className={`flex flex-col items-center gap-0.5 cursor-pointer ${
                 tab === 'routines' ? 'text-[#171615]' : 'text-[#8C857B]'
               }`}
@@ -909,7 +956,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setTab('records')}
+              onClick={() => switchTab('records')}
               className={`flex flex-col items-center gap-0.5 cursor-pointer ${
                 tab === 'records' ? 'text-[#171615]' : 'text-[#8C857B]'
               }`}

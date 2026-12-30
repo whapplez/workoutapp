@@ -193,7 +193,7 @@ export function CalendarView({
   // Dynamic month title sizing so every month fills the available header width
   const monthSlotRef = useRef<HTMLDivElement | null>(null);
   const monthMeasureRef = useRef<HTMLSpanElement | null>(null);
-  const [monthFontSize, setMonthFontSize] = useState(28);
+  const [monthFontSize, setMonthFontSize] = useState(24);
 
   useLayoutEffect(() => {
     const slot = monthSlotRef.current;
@@ -201,9 +201,9 @@ export function CalendarView({
     if (!slot || !probe) return;
     const recompute = () => {
       const naturalW = probe.getBoundingClientRect().width;
-      const availW = Math.max(80, slot.clientWidth - 48); // subtract < (22px) + > (22px) + 4px margin
+      const availW = Math.max(76, slot.clientWidth - 56); // subtract < (22px) + > (22px) + breathing margin
       if (naturalW <= 0) return;
-      const next = Math.max(18, Math.min(32, Math.floor((availW / naturalW) * 32 * 10) / 10));
+      const next = Math.max(17, Math.min(26, Math.floor((availW / naturalW) * 26 * 10) / 10));
       setMonthFontSize((prev) => (Math.abs(prev - next) < 0.2 ? prev : next));
     };
     recompute();
@@ -618,7 +618,7 @@ export function CalendarView({
           src="/art/fuchun-header.jpg"
           alt=""
           aria-hidden="true"
-          className="w-full h-auto max-h-[clamp(56px,13dvh,126px)] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
+          className="w-full h-auto max-h-[calc(env(safe-area-inset-top,0px)+clamp(56px,13dvh,122px))] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
         />
       </div>
 
@@ -627,7 +627,7 @@ export function CalendarView({
         <span
           ref={monthMeasureRef}
           aria-hidden="true"
-          style={{ fontSize: '32px' }}
+          style={{ fontSize: '26px' }}
           className="font-serif-display font-semibold whitespace-nowrap invisible absolute pointer-events-none"
         >
           {MONTH_NAMES[viewMonth]}
@@ -706,6 +706,7 @@ export function CalendarView({
 
       {/* Month Grid — Fixed 6-row slot so card never overlaps row 6 (e.g. May 2026) + horizontal swipe */}
       <div
+        data-no-tab-swipe="true"
         className="flex-1 min-h-0 flex flex-col justify-start overflow-y-auto overflow-x-hidden overscroll-contain"
         style={{ touchAction: 'pan-y' }}
         onPointerDown={handleGridPointerDown}
