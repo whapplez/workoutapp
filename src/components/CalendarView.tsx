@@ -618,7 +618,7 @@ export function CalendarView({
           src="/art/fuchun-header.jpg"
           alt=""
           aria-hidden="true"
-          className="w-full h-auto max-h-[calc(env(safe-area-inset-top,0px)+clamp(56px,13dvh,122px))] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
+          className="w-full h-auto max-h-[clamp(56px,12dvh,104px)] object-cover object-center opacity-[0.86] mix-blend-multiply fuchun-ink fuchun-mask pointer-events-none select-none block"
         />
       </div>
 

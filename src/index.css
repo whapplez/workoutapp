@@ -30,6 +30,14 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body,
+  #root {
+    height: 100vh;
+  }
+}
+
 .font-serif-display {
   font-family: 'Iowan Old Style', 'Palatino Linotype', 'Georgia', serif;
   letter-spacing: -0.015em;
@@ -49,8 +57,16 @@ body,
   padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
 }
 
+.safe-top-flush {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .safe-bottom {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.safe-bottom-nav {
+  padding-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 10px));
 }
 
 .no-scrollbar {

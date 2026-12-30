@@ -624,7 +624,7 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="min-h-dvh bg-[#F5F1E9] flex items-center justify-center">
+      <div className="min-h-full bg-[#F5F1E9] flex items-center justify-center">
         <div className="w-8 h-8 rounded-[9px] bg-[#171615] opacity-15 animate-pulse" />
       </div>
     );
@@ -632,7 +632,7 @@ export default function App() {
 
   if (bootError) {
     return (
-      <div className="min-h-dvh bg-[#F5F1E9] flex items-center justify-center p-6">
+      <div className="min-h-full bg-[#F5F1E9] flex items-center justify-center p-6">
         <div className="w-full max-w-[348px] bg-[#FBF9F4] border border-[#E3DDD2] rounded-2xl p-6 space-y-4">
           <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#6E685F]">
             Signed in as {auth.username || 'admin'}
@@ -685,7 +685,7 @@ export default function App() {
   ) : undefined;
 
   return (
-    <div className="h-dvh overflow-hidden bg-[#F5F1E9] flex flex-col max-w-[480px] mx-auto w-full relative">
+    <div className="h-full overflow-hidden bg-[#F5F1E9] flex flex-col max-w-[480px] mx-auto w-full relative">
       {!isAuthed && !activeEntry && <DemoBanner />}
 
       {activeEntry ? (
@@ -829,9 +829,11 @@ export default function App() {
             className={`${
               tabDir === 'next' ? 'anim-tab-next' : tabDir === 'prev' ? 'anim-tab-prev' : 'anim-tab-enter'
             } ${
-              tab === 'calendar' || !isAuthed
+              !isAuthed
                 ? 'flex flex-col flex-1 min-h-0 overflow-hidden'
-                : 'safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
+                : tab === 'calendar'
+                  ? 'safe-top-flush flex flex-col flex-1 min-h-0 overflow-hidden'
+                  : 'safe-top flex flex-col flex-1 min-h-0 overflow-hidden'
             }`}
           >
             {tab === 'calendar' ? (
@@ -932,7 +934,7 @@ export default function App() {
             onPointerDown={handleTabSwipeStart}
             onPointerUp={handleTabSwipeEnd}
             onPointerCancel={handleTabSwipeCancel}
-            className="safe-bottom border-t border-[#E3DDD2] bg-[#F5F1E9] px-6 pt-2.5 pb-2 flex justify-around shrink-0 relative z-20"
+            className="safe-bottom-nav border-t border-[#E3DDD2] bg-[#F5F1E9] px-6 pt-2.5 flex justify-around shrink-0 relative z-20"
           >
             <button
               type="button"
